@@ -36,7 +36,11 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 .stp{background:#111;color:#fff;font:700 12px/1 sans-serif;padding:5px 7px;border-radius:12px;white-space:nowrap;transform:translate(-50%,-50%);position:absolute;border:2px solid #fff}
 .pop td{padding:1px 6px 1px 0;vertical-align:top}.pop td:first-child{color:#666;white-space:nowrap}
 #foot{font-size:10.5px;color:#777;padding:6px 12px;border-top:1px solid #e2e2e2}
-@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:45vh 55vh}#map{height:45vh;order:-1}#side{order:2;min-height:0}}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:var(--mh,45vh) 1fr;height:100vh;height:100dvh}#map{height:var(--mh,45vh);order:-1}#side{order:2;min-height:0}}
+/* 휴대폰: 지도/목록 경계 끌기 바 */
+#hnd{display:none}
+@media(max-width:760px){#hnd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:30px;flex:none;touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none;background:#e9eef4;border-bottom:1px solid #d5dde6;box-shadow:0 -2px 6px rgba(0,0,0,.12)}
+#hnd span{width:48px;height:5px;border-radius:3px;background:#8a99a8}#hnd small{font-size:10px;color:#6b7a89;line-height:1}#hnd.on{background:#d6e4f2}}
 /* ===== GPS ===== */
 #map{position:relative}
 .gbar a{display:grid!important;place-items:center;width:40px!important;height:40px!important;line-height:1!important;font-size:19px;cursor:pointer;color:#333;text-decoration:none;background:#fff}
@@ -66,9 +70,8 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 #det ol.gl li{grid-template-columns:28px 1fr;cursor:pointer}#det ol.gl li span.n{width:24px;height:24px;margin-top:0;border-radius:50%;font-size:10.5px}
 #det .gp2{color:#b26a00}
 #gp .gb{width:28px;height:28px;border-radius:50%}
-@media(max-width:760px){body.big{grid-template-rows:78vh 22vh}body.big #map{height:78vh}}
 </style></head><body>
-<div id="side"><div id="hd"><h1>대전당진선 신축이음 교량 · 회차 루트</h1>
+<div id="side"><div id="hnd" title="끌어서 지도 크기 조절 · 누르면 크게/작게"><span></span><small>끌어서 지도 크기 조절</small></div><div id="hd"><h1>대전당진선 신축이음 교량 · 회차 루트</h1>
 <div class="seg" id="dirs"><button data-d="대전" class="on">대전방향</button><button data-d="당진">당진방향</button></div>
 <div class="seg sm" id="tabs"><button data-t="list" class="on">교량 목록</button><button data-t="info">나들목·회차 정보</button></div>
 <div id="lhd"><input id="q" placeholder="교량명·신축이음형식 검색">
@@ -292,9 +295,29 @@ const GC2=L.Control.extend({options:{position:'topleft'},onAdd(){
   L.DomEvent.disableClickPropagation(c);
   L.DomEvent.on(bG,'click',e=>{L.DomEvent.preventDefault(e);gWatch==null?gpsStart():gpsStop()});
   L.DomEvent.on(bF,'click',e=>{L.DomEvent.preventDefault(e);if(gWatch==null){gpsStart();return}follow=true;bF.classList.add('on');if(last)map.setView(last.ll,Math.max(map.getZoom(),14))});
-  L.DomEvent.on(bB,'click',e=>{L.DomEvent.preventDefault(e);document.body.classList.toggle('big');setTimeout(()=>map.invalidateSize(),50)});
+  L.DomEvent.on(bB,'click',e=>{L.DomEvent.preventDefault(e);toggleMH()});
   return c}});
 new GC2().addTo(map);
+
+/* ===== 휴대폰: 지도/목록 경계 바 — 끌어서 지도 높이 조절, 누르면 45% ↔ 80% ===== */
+let rafMH=0;
+function setMH(px,save){
+  const H=window.innerHeight;px=Math.max(H*.15,Math.min(H*.9,px));
+  document.body.style.setProperty('--mh',Math.round(px)+'px');
+  if(!rafMH)rafMH=requestAnimationFrame(()=>{rafMH=0;map.invalidateSize()});
+  if(save)try{localStorage.setItem('mapH',(px/H).toFixed(3))}catch(e){}
+}
+function toggleMH(){const H=window.innerHeight,cur=$('map').getBoundingClientRect().height;setMH(cur<H*.6?H*.8:H*.45,true)}
+(function(){
+  const hd=$('hnd');let dr=null;
+  hd.addEventListener('pointerdown',e=>{dr={y:e.clientY,h:$('map').getBoundingClientRect().height,mv:false};hd.classList.add('on');try{hd.setPointerCapture(e.pointerId)}catch(x){}e.preventDefault()});
+  hd.addEventListener('pointermove',e=>{if(!dr)return;const dy=e.clientY-dr.y;if(Math.abs(dy)>5)dr.mv=true;if(dr.mv)setMH(dr.h+dy)});
+  const end=()=>{if(!dr)return;hd.classList.remove('on');if(!dr.mv)toggleMH();else setMH($('map').getBoundingClientRect().height,true);dr=null};
+  hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end);
+  // 저장해 둔 높이 복원(휴대폰 화면에서만)
+  try{const f=parseFloat(localStorage.getItem('mapH'));if(f&&window.matchMedia('(max-width:760px)').matches)setMH(f*window.innerHeight)}catch(e){}
+  window.addEventListener('resize',()=>{if(window.matchMedia('(max-width:760px)').matches)setMH($('map').getBoundingClientRect().height);else map.invalidateSize()});
+})();
 map.on('dragstart',gpsUnfollow);
 
 const gp=L.DomUtil.create('div','',map.getContainer());gp.id='gp';
