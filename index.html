@@ -106,10 +106,13 @@ function draw(){
     L.polyline(subLine(dir,g.s0-60,g.s1+60),{color:'#ff8f00',weight:16,opacity:.38,lineCap:'round'}).on('click',()=>showGroup(g)).addTo(layer);
     L.marker(ptAt(dir,(g.s0+g.s1)/2),{icon:L.divIcon({className:'',html:'<div class="gtag">'+g.id+'</div>',iconSize:null}),zIndexOffset:250}).on('click',()=>showGroup(g)).addTo(layer);
   });
-  let h='',pf=false,nsv=0,nx=0;const seen={};
-  D[dir].forEach(r=>{
+  let h='',pf=false,rh=false,nsv=0,nx=0;const seen={};
+  // 목록 순서: 앞구간(노선 시작 분기점 ~ 1102 첫 IC)을 맨 위에 — 실제로 가장 먼저 지나는 구간. 1102 번호(sn)는 그대로
+  const isF=r=>r.sec.startsWith('앞구간');
+  [...D[dir].filter(isF),...D[dir].filter(r=>!isF(r))].forEach(r=>{
     const hit=(!q||(r.name+r.jt+r.sup).includes(q))&&(showAll||r.sv);
-    if(r.sec.startsWith('앞구간')&&!pf){h+='<div class="gap">'+esc(r.sec)+' — 목록 끝 배치</div>';pf=true}
+    if(isF(r)&&!pf){h+='<div class="gap">'+esc(r.sec)+' — 가장 먼저 지나는 구간 (1102 번호는 맨 끝)</div>';pf=true}
+    if(pf&&!rh&&!isF(r)){h+='<div class="gap">'+esc(r.sec)+' — 1102 번호 1번부터</div>';rh=true}
     if(!hit)return; r.sv?nsv++:nx++;
     const grp=r.sv?grpOf(dir,r):null;
     if(grp&&!seen[grp.id]){seen[grp.id]=1;h+='<div class="grp" data-g="'+grp.id+'"><span class="gb">'+grp.id+'</span><span><b>묶음 '+grp.id+' · 교량 '+grp.m.length+'개</b><small>'+esc(grpNames(grp))+' · 진행순 '+grp.m.map(x=>x.r.sn).join('→')+'</small></span><span class="km">약 '+fmtD(grp.s1-grp.s0)+'</span></div>'}
