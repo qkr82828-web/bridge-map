@@ -54,6 +54,8 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 #gp .warn{margin-top:6px;font-size:12px;color:#8a3b00;background:#fff4e5;border-radius:4px;padding:5px 7px}
 #gp .warn button{margin-left:6px;border:0;background:#1f4e79;color:#fff;border-radius:4px;padding:4px 8px;font:inherit;cursor:pointer}
 #gp .nx.near .dist{color:#c0392b}
+.kk{display:block;width:100%;margin-top:7px;padding:9px 8px;border:0;border-radius:6px;background:#fee500;color:#191919;font:700 13px/1.3 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;cursor:pointer;text-align:center}
+.kk:active{background:#f5d800}
 @media(max-width:760px){body.big{grid-template-rows:78vh 22vh}body.big #map{height:78vh}}
 </style></head><body>
 <div id="side"><div id="hd"><h1>대전당진선 신축이음 교량 · 회차 루트</h1>
@@ -97,7 +99,7 @@ function draw(){
     const est=r.acc==='이정 보간(추정)',sz=r.sv?26:16;
     const ic=L.divIcon({className:'',html:'<div class="pin'+(est?' est':'')+(r.sv?' sv':'')+'" style="width:'+sz+'px;height:'+sz+'px;line-height:'+(sz-4)+'px;font-size:'+(r.sv?11:9)+'px;background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?r.sn:'')+'</div>',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
     const m=L.marker([r.lat,r.lng],{icon:ic,zIndexOffset:r.sv?200:0}).addTo(layer);
-    m.bindPopup('<b>'+(r.sv?r.sn+'. ':'')+esc(r.name)+'</b><table class="pop">'+[['이정',(r.pk??r.km)+' km'],['신축이음',r.jt],['교량구분',r.type],['연장',r.len+' m'],['상부형식',r.sup],['상태등급',r.grade],['1102 조사지점',r.sv?r.pts:'1102에 없음'],['위치 근거',r.acc]].map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table>');
+    m.bindPopup('<b>'+(r.sv?r.sn+'. ':'')+esc(r.name)+'</b><table class="pop">'+[['이정',(r.pk??r.km)+' km'],['신축이음',r.jt],['교량구분',r.type],['연장',r.len+' m'],['상부형식',r.sup],['상태등급',r.grade],['1102 조사지점',r.sv?r.pts:'1102에 없음'],['위치 근거',r.acc]].map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table>'+(r.sv&&r.rt?'<button class="kk" onclick="kakaoGo('+r.no+')">카카오맵으로 회차 길안내</button>':''));
     m.on('click',()=>{if(r.sv)showRoute(r)});
     marks[r.no]=m;
     h+='<div class="it'+(r.sv?'':' off')+'" data-n="'+r.no+'"><span class="n" style="background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?r.sn:'–')+'</span><span><b>'+esc(r.name)+'</b><small>'+esc(r.jt)+' · '+r.len+'m'+(est?' · 추정위치':'')+'</small></span><span class="km">'+(r.pk??r.km)+' km'+(r.rt?'<i>놓치면 +'+r.rt.t+'km</i>':'')+'</span></div>';
@@ -114,7 +116,7 @@ function showRoute(r){
   put(g[0][g[0].length-1],'① '+r.rt.X+' 회차');put(g[1][g[1].length-1],'② '+r.rt.Y+' 회차');
   map.fitBounds(L.latLngBounds([].concat(...g)),{padding:[50,50]});
   const st=r.rt.s.map((s,i)=>'<li><span style="background:'+LEG[i]+'"></span><div>'+esc(s)+'</div></li>').join('');
-  $('det').innerHTML='<h2><span>'+r.sn+'. '+esc(r.name)+' <small style="font-weight:400;color:#666">'+r.pk+' km</small></span><button id="dx">닫기</button></h2><div class="tot">지나쳤을 때 회차 루트 · 총 약 '+r.rt.t+' km · 약 '+r.rt.m+'분</div><ol>'+st+'</ol>'+(r.rt.w.length?'<div class="w">'+r.rt.w.map(esc).join('<br>')+'</div>':'');
+  $('det').innerHTML='<h2><span>'+r.sn+'. '+esc(r.name)+' <small style="font-weight:400;color:#666">'+r.pk+' km</small></span><button id="dx">닫기</button></h2><div class="tot">지나쳤을 때 회차 루트 · 총 약 '+r.rt.t+' km · 약 '+r.rt.m+'분</div><ol>'+st+'</ol>'+(r.rt.w.length?'<div class="w">'+r.rt.w.map(esc).join('<br>')+'</div>':'')+'<button class="kk" onclick="kakaoGo('+r.no+')">카카오맵으로 회차 길안내 (① '+esc(r.rt.X)+' → ② '+esc(r.rt.Y)+' → 재측정)</button>';
   $('det').style.display='block';$('dx').onclick=()=>{rl.clearLayers();$('det').style.display='none'};
   document.querySelectorAll('.it.sel').forEach(x=>x.classList.remove('sel'));const it=document.querySelector('.it[data-n="'+r.no+'"]');if(it){it.classList.add('sel')}
 }
@@ -149,6 +151,28 @@ function bs(d){return bss[d]||(bss[d]=D[d].map(r=>({r,s:snap(d,[r.lat,r.lng]).s}
 let gWatch=null,follow=true,gFirst=true,meM=null,meC=null,last=null,hist=[],wake=null,buzzed={};
 const fmtD=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(m<10000?2:1)+' km';
 function gpsUnfollow(){follow=false;if(bF)bF.classList.remove('on')}
+
+/* ===== 카카오맵 회차 길안내 =====
+   출발(내 위치) → ① 첫 IC 회차 지점 → ② 반대방향 IC 회차 지점 → (교량 재측정) → ① 회차 지점 도착
+   · 회차 지점은 영업소 밖 ◆ 지점(D.ta)을 우선 사용 — 본선 위 점을 주면 카카오가 IC로 나가지 않고 통과함
+   · 도착점을 교량 위로 두면 교량 아래 일반도로로 잡히므로, 교량을 지나 다시 ① 회차 지점으로 가도록 함 */
+const taPt=n=>{const t=(D.ta||[]).find(x=>x.n===n);return t?t.pt:null};
+function ptAt(d,s){const L=lines[d],C=cum(d);if(s<=0)return L[0];for(let i=1;i<L.length;i++)if(C[i]>=s){const t=(s-C[i-1])/((C[i]-C[i-1])||1);return [L[i-1][0]+t*(L[i][0]-L[i-1][0]),L[i-1][1]+t*(L[i][1]-L[i-1][1])]}return L[L.length-1]}
+window.kakaoGo=no=>{
+  const r=D[dir].find(x=>x.no===no);if(!r||!r.rt)return;
+  const g=r.rt.geo,X=taPt(r.rt.X)||g[0][g[0].length-1],Y=taPt(r.rt.Y)||g[1][g[1].length-1];
+  const f=p=>(+p[0]).toFixed(6)+','+(+p[1]).toFixed(6),S=last?last.ll:null;
+  // GPS가 없으면 출발 = 교량 500m 뒤 본선(웹 링크용). 앱은 sp를 빼면 현재 위치에서 출발
+  const S0=S||ptAt(dir,snap(dir,[r.lat,r.lng]).s+500);
+  const app='kakaomap://route?'+(S?'sp='+f(S)+'&':'')+'vp='+f(X)+'&vp2='+f(Y)+'&ep='+f(X)+'&by=car';
+  const nm=s=>encodeURIComponent(String(s).replace(/[,\/]/g,' '));
+  const web='https://map.kakao.com/link/by/car/'+[[S?'내 위치':'출발',S0],['① '+r.rt.X+' 회차',X],['② '+r.rt.Y+' 회차',Y],[r.name+' 재측정 후 '+r.rt.X,X]].map(a=>nm(a[0])+','+f(a[1])).join('/');
+  if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
+    // 카카오맵 앱 실행 → 앱이 없으면 1.5초 뒤 웹 카카오맵으로
+    const t=Date.now();location.href=app;
+    setTimeout(()=>{if(!document.hidden&&Date.now()-t<2500)location.href=web},1500);
+  }else window.open(web,'_blank');
+};
 
 // 지도 버튼: 📍 GPS 켜기/끄기 · ◎ 내 위치 따라가기 · ⤢ 지도 크게(휴대폰)
 let bG,bF,bB;
@@ -221,6 +245,9 @@ function panel(ll,acc,spd){
       const eta=spd>3?' · 약 '+Math.max(1,Math.round(d1/spd/60))+'분':'';
       h+='<div class="nx'+(near?' near':'')+'" data-no="'+r.no+'"><span class="n" style="background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?r.sn:'–')+'</span><span><b>'+esc(r.name)+'</b><small>다음 교량 · '+esc(r.jt)+' · '+r.len+'m · '+(r.pk??r.km)+'km'+eta+'</small></span><span class="dist">'+(d1<30?'통과 중':fmtD(d1))+(r.rt?'<small>놓치면 +'+r.rt.t+'km</small>':'')+'</span></div>';
       if(n2)h+='<div class="nx2" data-no="'+n2.r.no+'">그다음: '+(n2.r.sv?n2.r.sn+'. ':'')+esc(n2.r.name)+' · '+fmtD(n2.s-me.s)+'</div>';
+      // 방금 지나친 조사 교량(5km 이내) → 카카오맵 회차 길안내 버튼
+      const pv=list.filter(x=>x.r.sv&&x.r.rt&&me.s-x.s>=30&&me.s-x.s<5000).sort((a,b)=>b.s-a.s)[0];
+      if(pv)h+='<div class="nx2">방금 지남: '+pv.r.sn+'. '+esc(pv.r.name)+' · '+fmtD(me.s-pv.s)+' 전<button class="kk" onclick="kakaoGo('+pv.r.no+')">놓쳤으면 카카오맵 회차 길안내 (+'+pv.r.rt.t+'km)</button></div>';
       if(near&&r.sv&&!buzzed[dir+r.no]){buzzed[dir+r.no]=1;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
     }else h+='<div class="nx2">이 방향으로 남은 조사 교량이 없습니다.</div>';
     if(wrongDir){const o=dir==='대전'?'당진':'대전';h+='<div class="warn">진행방향이 <b>'+o+'방향</b>으로 보입니다.<button id="gsw">'+o+'방향으로 전환</button></div>'}
