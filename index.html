@@ -155,18 +155,50 @@ function gpsUnfollow(){follow=false;if(bF)bF.classList.remove('on')}
 /* ===== 카카오맵 회차 길안내 =====
    출발(내 위치) → ① 첫 IC 회차 지점 → ② 반대방향 IC 회차 지점 → (교량 재측정) → ① 회차 지점 도착
    · 회차 지점은 영업소 밖 ◆ 지점(D.ta)을 우선 사용 — 본선 위 점을 주면 카카오가 IC로 나가지 않고 통과함
-   · 도착점을 교량 위로 두면 교량 아래 일반도로로 잡히므로, 교량을 지나 다시 ① 회차 지점으로 가도록 함 */
-const taPt=n=>{const t=(D.ta||[]).find(x=>x.n===n);return t?t.pt:null};
+   · 도착점을 교량 위로 두면 교량 아래 일반도로로 잡히므로, 교량을 지나 다시 ① 회차 지점으로 가도록 함
+   · JCT(분기점)는 카카오가 램프 회차를 하지 않으므로, 대신 본선 위 '통과 지점'을 경유지로 넣어 카카오가 회차 IC를 직접 고르게 함
+     (통과 지점은 다른 교량·IC에서 떨어진 곳을 골라 교량 아래·옆 도로로 잘못 잡히지 않게 함) */
+const taPt=n=>{if(/JCT/.test(n))return null;const t=(D.ta||[]).find(x=>x.n===n);return t?t.pt:null};
 function ptAt(d,s){const L=lines[d],C=cum(d);if(s<=0)return L[0];for(let i=1;i<L.length;i++)if(C[i]>=s){const t=(s-C[i-1])/((C[i]-C[i-1])||1);return [L[i-1][0]+t*(L[i][0]-L[i-1][0]),L[i-1][1]+t*(L[i][1]-L[i-1][1])]}return L[L.length-1]}
+const icss={};
+function icS(d){return icss[d]||(icss[d]=D.ics.map(c=>snap(d,[c.lat,c.lng]).s))}
+// 노선 d 위에서 s0부터 sgn 방향으로, 교량 200m·IC 800m 이상 떨어진 첫 지점
+function cleanPt(d,s0,sgn,icMin,noCross){
+  if(icMin==null)icMin=800;
+  const B=bs(d).map(x=>x.s),I=icS(d),max=cum(d).slice(-1)[0];
+  for(let k=300;k<=5000;k+=50){const s=s0+sgn*k;if(s<300||s>max-300)break;
+    // noCross: s0와 s 사이에 IC가 있으면 중단(그 IC로 들어와 교량을 건너뛸 수 있으므로)
+    if(noCross&&I.some(c=>(c-s0)*sgn>0&&(s-c)*sgn>0))break;
+    if(B.every(b=>Math.abs(b-s)>=200)&&I.every(c=>Math.abs(c-s)>=icMin))return ptAt(d,s)}
+  return icMin>0?cleanPt(d,s0,sgn,0,noCross):null}
+// 노선 끝 분기점 너머 연결 고속도로의 IC (OpenStreetMap motorway_junction 좌표)
+const JX={'당진JCT':['서산IC(서해안선)',[36.808145,126.572081]],'유성JCT':['유성IC(호남지선)',[36.361695,127.330446]]};
+// JCT 너머(진행방향) 첫 IC의 회차 지점 — 분기점에서 회차할 때 도착지로 사용
+function nextIcTa(d,jct){
+  const I=icS(d),j=D.ics.findIndex(c=>c.n===jct);if(j<0)return null;
+  const c=D.ics.map((x,i)=>({x,s:I[i]})).filter(o=>o.s>I[j]+100&&o.x.k!=='JCT'&&taPt(o.x.n)).sort((a,b)=>a.s-b.s)[0];
+  return c?[c.x.n,taPt(c.x.n)]:null}
 window.kakaoGo=no=>{
   const r=D[dir].find(x=>x.no===no);if(!r||!r.rt)return;
-  const g=r.rt.geo,X=taPt(r.rt.X)||g[0][g[0].length-1],Y=taPt(r.rt.Y)||g[1][g[1].length-1];
+  const opp=dir==='대전'?'당진':'대전',sb=snap(dir,[r.lat,r.lng]).s,so=snap(opp,[r.lat,r.lng]).s;
   const f=p=>(+p[0]).toFixed(6)+','+(+p[1]).toFixed(6),S=last?last.ll:null;
-  // GPS가 없으면 출발 = 교량 500m 뒤 본선(웹 링크용). 앱은 sp를 빼면 현재 위치에서 출발
-  const S0=S||ptAt(dir,snap(dir,[r.lat,r.lng]).s+500);
-  const app='kakaomap://route?'+(S?'sp='+f(S)+'&':'')+'vp='+f(X)+'&vp2='+f(Y)+'&ep='+f(X)+'&by=car';
+  const tX=taPt(r.rt.X),tY=taPt(r.rt.Y);
+  // ① 앞쪽 회차: IC 회차 지점, JCT면 반대방향 본선 통과 지점
+  const P1=tX?['① '+r.rt.X+' 회차',tX]:['① 반대방향 본선 통과',cleanPt(opp,so,-1)||cleanPt(opp,so,1)];
+  // ② 뒤쪽 회차: IC 회차 지점, JCT면 교량 뒤(같은 방향) 본선 통과 지점
+  const P2=tY?['② '+r.rt.Y+' 회차',tY]:['② 교량 뒤 본선 통과',cleanPt(dir,sb,-1)];
+  // 도착: ① IC 회차 지점(교량을 다시 지나야 도달), JCT면 교량 지난 직후 본선
+  //       JCT면 JCT 너머 첫 IC 회차 지점, 노선 끝 분기점이면 연결 고속도로의 다음 IC(본선 분기점, OSM 좌표)
+  const nx=tX?null:(nextIcTa(dir,r.rt.X)||JX[r.rt.X]);
+  const PE=tX?[r.name+' 재측정 후 '+r.rt.X,tX]:nx?[r.name+' 재측정 후 '+nx[0],nx[1]]:[r.name+' 재측정 완료',cleanPt(dir,sb,1)||ptAt(dir,sb+400)];
+  // ③ 재측정 구간: 교량 앞뒤 본선(사이에 IC 없음) — 두 IC가 가까워 카카오가 일반도로로 질러가는 것을 막음
+  const P3=tY?['③ '+r.name+' 재측정 구간',cleanPt(dir,sb,1,800,true)||cleanPt(dir,sb,-1,800,true)]:[0,null];
+  const pts=[P1,P2,P3].filter(p=>p[1]);
+  // GPS가 없으면 출발 = 교량 지난 직후 본선(웹 링크용). 앱은 sp를 빼면 현재 위치에서 출발
+  const S0=S||cleanPt(dir,sb,1,800,true)||ptAt(dir,sb+300);
+  const app='kakaomap://route?'+(S?'sp='+f(S)+'&':'')+pts.map((p,i)=>'vp'+(i?i+1:'')+'='+f(p[1])).join('&')+'&ep='+f(PE[1])+'&by=car';
   const nm=s=>encodeURIComponent(String(s).replace(/[,\/]/g,' '));
-  const web='https://map.kakao.com/link/by/car/'+[[S?'내 위치':'출발',S0],['① '+r.rt.X+' 회차',X],['② '+r.rt.Y+' 회차',Y],[r.name+' 재측정 후 '+r.rt.X,X]].map(a=>nm(a[0])+','+f(a[1])).join('/');
+  const web='https://map.kakao.com/link/by/car/'+[[S?'내 위치':'출발',S0],...pts,PE].map(a=>nm(a[0])+','+f(a[1])).join('/');
   if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
     // 카카오맵 앱 실행 → 앱이 없으면 1.5초 뒤 웹 카카오맵으로
     const t=Date.now();location.href=app;
@@ -195,7 +227,18 @@ L.DomEvent.disableClickPropagation(gp);L.DomEvent.disableScrollPropagation(gp);
 async function keepAwake(){try{if('wakeLock' in navigator&&gWatch!=null&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',keepAwake);
 
+/* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
+const TEST=/[?&]test/.test(location.search);
+if(TEST){
+  map.on('click',e=>{
+    if(gWatch==null){gWatch='test';bG.classList.add('on')}
+    const sp=parseFloat((last&&last.spd)||25);
+    onPos({coords:{latitude:e.latlng.lat,longitude:e.latlng.lng,accuracy:5,speed:sp,heading:null},timestamp:Date.now()});
+  });
+  setTimeout(()=>{gp.style.display='block';gp.innerHTML='<div class="warn"><b>테스트 모드</b> — 지도를 누르면 그 지점을 내 위치(GPS)로 사용합니다. 노선을 따라 여러 번 누르면 주행하는 것처럼 동작합니다.</div>'},0);
+}
 function gpsStart(){
+  if(TEST){gWatch='test';bG.classList.add('on');gp.style.display='block';gp.innerHTML='<div class="warn"><b>테스트 모드</b> — 지도를 눌러 내 위치를 정하세요.</div>';return}
   if(!('geolocation' in navigator)){alert('이 브라우저는 위치 기능을 지원하지 않습니다.');return}
   if(!window.isSecureContext){gp.style.display='block';gp.innerHTML='<div class="warn">위치 기능은 <b>https://</b> 주소에서만 동작합니다. 파일을 웹에 올려(https) 여세요.</div>'}
   follow=true;gFirst=true;bF.classList.add('on');bG.classList.add('on','wait');
@@ -203,7 +246,7 @@ function gpsStart(){
   keepAwake();
 }
 function gpsStop(){
-  if(gWatch!=null)navigator.geolocation.clearWatch(gWatch);gWatch=null;
+  if(gWatch!=null&&gWatch!=='test')navigator.geolocation.clearWatch(gWatch);gWatch=null;
   bG.classList.remove('on','wait');bF.classList.remove('on');
   if(meM){map.removeLayer(meM);map.removeLayer(meC);meM=meC=null}
   gp.style.display='none';last=null;hist=[];
