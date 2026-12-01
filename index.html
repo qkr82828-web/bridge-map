@@ -141,11 +141,12 @@ const RT={'대전':{route:'대전당진선',dn:'대전방향',foot:'교량: 도�
 RT['당진'].foot=RT['대전'].foot;const LEG=['#ff8c00','#222222','#00a8e8'];
 const map=L.map('map');
 // 배경지도: 국토교통부 브이월드(VWorld) WMTS — 인증키는 qkr82828-web.github.io 용
-const VW_KEY='2C3D30BE-EF59-4B78-84D7-5CFB3237DE49',vw=(l,ext)=>L.tileLayer('https://api.vworld.kr/req/wmts/1.0.0/'+VW_KEY+'/'+l+'/{z}/{y}/{x}.'+ext,{maxZoom:20,maxNativeZoom:19,minZoom:6,attribution:'© 국토교통부 브이월드'});
-const st=vw('Base','png'),sat=vw('Satellite','jpeg'),hyb=vw('Hybrid','png');
-const BASES={'일반 지도':st,'위성+지명':L.layerGroup([sat,hyb]),'위성':sat};
+const VW_KEY='2C3D30BE-EF59-4B78-84D7-5CFB3237DE49',vw=(l,ext,z)=>L.tileLayer('https://api.vworld.kr/req/wmts/1.0.0/'+VW_KEY+'/'+l+'/{z}/{y}/{x}.'+ext,{maxZoom:20,maxNativeZoom:19,minZoom:6,zIndex:z||1,attribution:'© 국토교통부 브이월드'});
+// 위성·위성+지명은 위성 타일 층을 따로 둠(한 층을 같이 쓰면 바꿀 때 위성 사진이 빠지는 문제). 지명(Hybrid)은 항상 위성 위(zIndex 2)
+const st=vw('Base','png'),sat=vw('Satellite','jpeg'),sat2=vw('Satellite','jpeg'),hyb=vw('Hybrid','png',2);
+const BASES={'일반 지도':st,'위성+지명':L.layerGroup([sat2,hyb]),'위성':sat};
 {let b='일반 지도';try{const v=localStorage.getItem('baseMap');if(BASES[v])b=v}catch(e){}BASES[b].addTo(map)}
-L.control.layers(BASES,null,{collapsed:true}).addTo(map);
+L.control.layers(BASES,null,{collapsed:true,autoZIndex:false}).addTo(map);
 map.on('baselayerchange',e=>{try{localStorage.setItem('baseMap',e.name)}catch(x){}});
 let dir='대전',tab='list',layer=L.layerGroup().addTo(map),rl=L.layerGroup().addTo(map),marks={},first=true;
 const lines={'대전':D.lineA,'당진':D.lineB,'제천':PJ.line};
@@ -479,7 +480,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-01d';
+const PAGE_VER='2026-12-01e';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
