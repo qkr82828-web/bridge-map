@@ -167,6 +167,12 @@ const st=vw('Base','png'),sat=vw('Satellite','jpeg'),sat2=vw('Satellite','jpeg')
 const BASES={'일반 지도':st,'위성+지명':L.layerGroup([sat2,hyb]),'위성':sat};
 {let b='일반 지도';try{const v=localStorage.getItem('baseMap');if(BASES[v])b=v}catch(e){}BASES[b].addTo(map)}
 L.control.layers(BASES,null,{collapsed:true,autoZIndex:false}).addTo(map);
+// 새로고침 버튼(오른쪽 맨 위): 앱을 껐다 켜지 않아도 최신 화면·노선으로 다시 불러옴 (주소에 v=시각을 붙여 예전 화면 기억을 건너뜀)
+{const RC=L.Control.extend({options:{position:'topright'},onAdd(){const c=L.DomUtil.create('div','leaflet-bar gbar rbar'),a=L.DomUtil.create('a','',c);a.title='새로고침 (최신 화면·노선 다시 받기)';a.innerHTML='↻';a.href='#';
+  L.DomEvent.disableClickPropagation(c);L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);a.classList.add('wait');
+    const go=()=>{const q=new URLSearchParams(location.search);q.set('v',Date.now().toString(36));location.replace(location.pathname+'?'+q.toString()+location.hash)};
+    if(typeof EDIT!=='undefined'&&EDIT){finishEdit();setTimeout(go,2500)}else go()});return c}});
+  const rc=new RC().addTo(map),cn=rc.getContainer();cn.parentNode.insertBefore(cn,cn.parentNode.firstChild)}   // 레이어 버튼보다 위
 map.on('baselayerchange',e=>{try{localStorage.setItem('baseMap',e.name)}catch(x){}});
 let dir='대전',tab='list',layer=L.layerGroup().addTo(map),rl=L.layerGroup().addTo(map),marks={},first=true;
 const lines={'대전':D.lineA,'당진':D.lineB,'제천':PJ.line};
@@ -576,7 +582,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-01h';
+const PAGE_VER='2026-12-01i';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
