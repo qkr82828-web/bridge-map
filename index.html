@@ -89,7 +89,7 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 <div style="font-size:12px;color:#555;margin-top:4px">교량을 누르면 <b>지나쳤을 때 회차 루트</b>가 지도에 그려집니다.</div></div></div>
 <div id="det"></div>
 <div id="body"></div>
-<div id="foot" class="ft">교량: 도로공사 「교량 통합 현황」(2025) · 조사대상: 1102 파일 · IC: 도로공사 「고속도로 교차로 현황」(2026.7) · 위치: OSM+이정 보간 · 배경지도 © Esri</div></div>
+<div id="foot" class="ft">교량: 도로공사 「교량 통합 현황」(2025) · 조사대상: 1102 파일 · IC: 도로공사 「고속도로 교차로 현황」(2026.7) · 위치: OSM+이정 보간 · 배경지도 © 국토교통부 브이월드</div></div>
 <div id="map"></div>
 <script>
 {
@@ -108,14 +108,17 @@ const PJ={"line":[[37.052933,126.893773],[37.052165,126.89703],[37.04959,126.907
 D['제천']=PJ.bridges.map(b=>({no:b.no,km:b.km,name:b.name,div:'제천방향',sec:'',jt:b.jt,type:'본선교량',len:b.len,sup:b.sup,grade:'',fr:b.ic,to:b.jc,lat:b.st[0],lng:b.st[1],
   acc:b.ss===2?'OSM 교량명 일치':b.ss===1?'OSM 교량 구간(이정 근접)':'이정(A1) 계산',sv:true,pk:b.km,pts:'',sn:b.sn,f:b.f,fn:b.fn,gapx:b.gapx,st:b.st,en:b.en,ss:b.ss>0?1:0}));
 const ICS={'대전':D.ics,'당진':D.ics,'제천':PJ.ics.map(c=>({...c,k:/JCT/.test(c.n)?'JCT':'IC',d:''}))};
-const RT={'대전':{route:'대전당진선',dn:'대전방향',foot:'교량: 도로공사 「교량 통합 현황」(2025) · 조사대상: 1102 파일 · IC: 도로공사 「고속도로 교차로 현황」(2026.7) · 위치: OSM+이정 보간 · 배경지도 © Esri'},
-  '당진':{route:'대전당진선',dn:'당진방향'},'제천':{route:'평택제천선',dn:'제천방향',gen:1,foot:'교량·폴더: 조사 순서 파일(00_폴더목록) · 노선·IC: OpenStreetMap · 위치: OSM 교량 구간+이정(A1) · 배경지도 © Esri'}};
+const RT={'대전':{route:'대전당진선',dn:'대전방향',foot:'교량: 도로공사 「교량 통합 현황」(2025) · 조사대상: 1102 파일 · IC: 도로공사 「고속도로 교차로 현황」(2026.7) · 위치: OSM+이정 보간 · 배경지도 © 국토교통부 브이월드'},
+  '당진':{route:'대전당진선',dn:'당진방향'},'제천':{route:'평택제천선',dn:'제천방향',gen:1,foot:'교량·폴더: 조사 순서 파일(00_폴더목록) · 노선·IC: OpenStreetMap · 위치: OSM 교량 구간+이정(A1) · 배경지도 © 국토교통부 브이월드'}};
 RT['당진'].foot=RT['대전'].foot;const LEG=['#ff8c00','#222222','#00a8e8'];
 const map=L.map('map');
-const st=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:13,attribution:'Tiles © Esri'}).addTo(map);
-const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri'});
-const lbl=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19});
-L.control.layers({'일반 지도':st,'위성':sat},{'지명 표시(위성용)':lbl}).addTo(map);
+// 배경지도: 국토교통부 브이월드(VWorld) WMTS — 인증키는 qkr82828-web.github.io 용
+const VW_KEY='2C3D30BE-EF59-4B78-84D7-5CFB3237DE49',vw=(l,ext)=>L.tileLayer('https://api.vworld.kr/req/wmts/1.0.0/'+VW_KEY+'/'+l+'/{z}/{y}/{x}.'+ext,{maxZoom:20,maxNativeZoom:19,minZoom:6,attribution:'© 국토교통부 브이월드'});
+const st=vw('Base','png'),sat=vw('Satellite','jpeg'),hyb=vw('Hybrid','png');
+const BASES={'일반 지도':st,'위성+지명':L.layerGroup([sat,hyb]),'위성':sat};
+{let b='일반 지도';try{const v=localStorage.getItem('baseMap');if(BASES[v])b=v}catch(e){}BASES[b].addTo(map)}
+L.control.layers(BASES,null,{collapsed:true}).addTo(map);
+map.on('baselayerchange',e=>{try{localStorage.setItem('baseMap',e.name)}catch(x){}});
 let dir='대전',tab='list',layer=L.layerGroup().addTo(map),rl=L.layerGroup().addTo(map),marks={},first=true;
 const lines={'대전':D.lineA,'당진':D.lineB,'제천':PJ.line};
 function setTitle(){const t=RT[dir].route+' 신축이음 교량 · 회차 루트';$('ttl').textContent=t;document.title=t;$('foot').textContent=RT[dir].foot;$('dirSel').value=dir}
@@ -491,7 +494,7 @@ function addRoute(R){
   D[id]=R.bridges.map(b=>({no:b.no,km:b.km,name:b.name,div:R.dn,sec:'',jt:b.jt,type:'본선교량',len:b.len,sup:b.sup,grade:'',fr:b.ic,to:b.jc,lat:b.st[0],lng:b.st[1],
     acc:b.ss===2?'OSM 교량명 일치':b.ss===1?'OSM 교량 구간(이정 근접)':'이정(A1) 계산',sv:true,pk:b.km,pts:'',sn:b.sn,f:b.f,fn:b.fn,gapx:b.gapx,st:b.st,en:b.en,ss:b.ss>0?1:0}));
   lines[id]=R.line;ICS[id]=R.ics.map(c=>({...c,k:/JCT/.test(c.n)?'JCT':'IC',d:''}));
-  RT[id]={route:R.route,dn:R.dn,gen:1,user:1,foot:'교량·폴더: '+(R.src||'첨부 파일')+' · 노선·IC: OpenStreetMap · 위치: OSM 교량 구간+이정(A1) · 배경지도 © Esri'};
+  RT[id]={route:R.route,dn:R.dn,gen:1,user:1,foot:'교량·폴더: '+(R.src||'첨부 파일')+' · 노선·IC: OpenStreetMap · 위치: OSM 교량 구간+이정(A1) · 배경지도 © 국토교통부 브이월드'};
   const sel=$('dirSel');let og=[...sel.querySelectorAll('optgroup')].find(o=>o.label===R.route);if(!og){og=document.createElement('optgroup');og.label=R.route;sel.appendChild(og)}
   let op=sel.querySelector('option[value="'+id+'"]');if(!op){op=document.createElement('option');op.value=id;og.appendChild(op)}
   op.textContent=R.route+' · '+R.dn+(R.draft?' (이 기기만)':'');
