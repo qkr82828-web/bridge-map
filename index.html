@@ -395,8 +395,14 @@ function gpsStart(){
   follow=true;gFirst=true;bF.classList.add('on');bG.classList.add('on','wait');
   gWatch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
   keepAwake();
+  if(window.BridgeApp){appTargets();try{BridgeApp.start()}catch(e){}}
 }
+// 안드로이드 앱: 화면이 꺼져도 알림을 주도록 조사 대상(묶음·단독 교량 시작점)을 앱에 전달
+function appTargets(){if(!window.BridgeApp)return;try{
+  const T=groups(dir).map(g=>{const p=ptAt(dir,g.s0);return {n:g.id?'묶음 '+g.id+' · 교량 '+g.m.length+'개 ('+nmS(g.m[0].r.name)+'~)':g.m[0].r.name,a:+p[0],o:+p[1]}});
+  BridgeApp.setTargets(JSON.stringify(T),RT[dir].route+' '+RT[dir].dn)}catch(e){}}
 function gpsStop(){
+  if(window.BridgeApp){try{BridgeApp.stop()}catch(e){}}
   if(gWatch!=null&&gWatch!=='test')navigator.geolocation.clearWatch(gWatch);gWatch=null;
   bG.classList.remove('on','wait');bF.classList.remove('on');
   if(meM){map.removeLayer(meM);map.removeLayer(meC);meM=meC=null}
@@ -466,7 +472,7 @@ function panel(ll,acc,spd){
 // 패널의 교량을 누르면 회차 루트 표시
 gp.addEventListener('click',e=>{if(e.target.closest('.kk'))return;const tg=e.target.closest('[data-g]');if(tg){showGroupId(tg.dataset.g);return}const t=e.target.closest('[data-no]');if(!t)return;const r=D[dir].find(x=>String(x.no)===t.dataset.no);if(!r)return;if(r.sv)showBridge(r);else{gpsUnfollow();map.setView([r.lat,r.lng],15)}marks[r.no]&&marks[r.no].openPopup()});
 // 방향 버튼을 바꾸면 패널 갱신
-$('dirSel').addEventListener('change',()=>{hist=[];if(last)setTimeout(()=>{panel(last.ll,last.acc,last.spd);if(follow)map.setView(last.ll,Math.max(map.getZoom(),14))},0)});
+$('dirSel').addEventListener('change',()=>{hist=[];if(gWatch!=null)appTargets();if(last)setTimeout(()=>{panel(last.ll,last.acc,last.spd);if(follow)map.setView(last.ll,Math.max(map.getZoom(),14))},0)});
 /* ===================== 노선 추가: 첨부 파일(CSV/XLSX) → 노선·폴더·회차 자동 생성 → 사이트(GitHub)에 저장 =====================
    1) 파일: 폴더번호·폴더명·교량명·이정(A1)·교장·신축이음·IC명·JC명·상부형식 (00_폴더목록 형식). 폴더번호가 없으면 A2~다음 A1 400m 기준으로 묶음 생성
    2) 노선·방향: coords.json(공공데이터 교량 목록, 고속국도)에서 교량명으로 노선 찾기, 방향은 교량명 괄호(예: (제천))
@@ -617,7 +623,7 @@ function addUI(){
 // 마지막으로 고른 노선·방향으로 시작 (사이트·이 기기 노선을 불러온 뒤 다시 확인)
 try{const sd=localStorage.getItem('dir');if(sd&&D[sd])dir=sd}catch(e){}
 setTitle();draw();
-if(TEST)window.__rb={readTable,tableToBridges,buildRoute,addRoute,saveToSite,deleteFromSite,loadUserRoutes,addUI,PJ,USER:()=>USER};
+if(TEST)window.__rb={readTable,tableToBridges,buildRoute,addRoute,saveToSite,deleteFromSite,loadUserRoutes,addUI,PJ,appTargets,USER:()=>USER};
 loadUserRoutes().then(()=>{const sd=lsGet('dir');if(sd&&D[sd]&&sd!==dir){dir=sd;setTitle();draw()}});
 }
 </script></body></html>
