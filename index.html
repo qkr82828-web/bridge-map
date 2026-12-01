@@ -647,15 +647,18 @@ function tableToBridges(rows){
   const noKm=B.filter(b=>b.km==null);if(noKm.length)W.push('이정이 비어 있는 행 '+noKm.length+'개: '+noKm.slice(0,5).map(b=>b.name).join(', ')+(noKm.length>5?' …':'')+' → 교량 자료에서 채움');
   const nb=B.filter(b=>b.bad).length;if(nb)W.push('시점·종점 좌표가 비었거나 실제 값이 아닌 행 '+nb+'개 → 이정·OpenStreetMap으로 위치 계산(좌표는 안 넣어도 됨)');
   // ② 조사명으로 폴더 만들기: 나온 순서대로 1,2,3… (조사명 앞 번호가 순서와 다르면 알려줌)
-  if(C.fno<0&&C.fname>=0&&B.some(b=>/^\d+_/.test(b.fn))){
+  // 조사명 형식 두 가지 모두 받음
+  //   ① 05_79.39k_금강교_송원교        (번호_이정k_교량_교량)
+  //   ② 5진위천교(제천)-해창철교(제천)  (번호 바로 뒤 교량명, 교량 사이 "-", 방향 괄호 포함)
+  if(C.fno<0&&C.fname>=0&&B.some(b=>/^\d+/.test(b.fn))){
     const fns=[...new Set(B.map(b=>b.fn))];
-    fns.forEach((fn,k)=>{const m=fn.match(/^(\d+)_(?:([\d.]+)k_)?(.*)$/)||[],no=m[1]?+m[1]:null;if(no!==k+1)W.push('조사명 번호 확인: "'+fn+'" ('+(k+1)+'번째 폴더)');
-      const rs=B.filter(b=>b.fn===fn);rs.forEach(b=>b.f=k+1);
-      const toks=(m[3]||'').split('_').map(s=>s.trim()).filter(Boolean),fk=m[2]?+m[2]:null;
+    fns.forEach((fn,k)=>{const m=fn.match(/^(\d+)[_\s.]*(?:([\d.]+)k[_\s]*)?(.*)$/)||[],no=m[1]?+m[1]:null;if(no!==k+1)W.push('조사명 번호 확인: "'+fn+'" ('+(k+1)+'번째 폴더)');
+      const rs=B.filter(b=>b.fn===fn);rs.forEach(b=>{b.f=k+1;b.fkF=m[2]?+m[2]:null});   // fkF = 조사명의 폴더 시작 이정(있을 때)
+      const toks=(m[3]||'').replace(/\)\s*-\s*/g,')_').split('_').map(s=>s.trim()).filter(Boolean),fk=m[2]?+m[2]:null;
       const suf=(rs.map(b=>(b.name.match(/(\([^()]+\))$/)||[])[1]).find(Boolean))||(rs[0].dirN?'('+rs[0].dirN+')':'');
-      toks.forEach((t,ti)=>{const r=rs.find(b=>base(b.name)===t);
+      toks.forEach((t,ti)=>{const hasSuf=/\([^()]+\)$/.test(t),r=hasSuf?rs.find(b=>b.name===t):rs.find(b=>base(b.name)===t);
         if(r){r.ti=ti;if(ti===0)r.fk=fk;if(ti===0&&fk!=null&&r.km!=null&&Math.abs(r.km-fk)>.05)W.push('"'+r.name+'" 이정 '+r.km+' ≠ 조사명의 '+fk+'k ("'+fn+'")')}
-        else B.push({i:1e6+B.length,name:t+suf,km:null,len:0,jt:'',ic:'',jc:'',sup:'',f:k+1,fn,ti,route:rs[0].route,dirN:rs[0].dirN,st:null,en:null,added:1})});
+        else B.push({i:1e6+B.length,name:hasSuf?t:t+suf,km:null,len:0,jt:'',ic:'',jc:'',sup:'',f:k+1,fkF:fk,fn,ti,route:rs[0].route,dirN:rs[0].dirN,st:null,en:null,added:1})});
       rs.forEach(r=>{if(r.ti==null){r.ti=toks.length;W.push('"'+r.name+'"이(가) 조사명 "'+fn+'"에 없음')}})});
     const ad=B.filter(b=>b.added);if(ad.length)W.push('행이 없어 조사명에서 채운 교량 '+ad.length+'개: '+ad.slice(0,6).map(b=>b.name).join(', ')+(ad.length>6?' …':'')+' → 이정·교장·신축이음은 교량 자료에서 채움');
   }
@@ -704,6 +707,19 @@ async function buildRoute(B,srcName,log){
         const badSelf=(b.fk!=null&&Math.abs(b.km-b.fk)>.05&&Math.abs(j[2]-b.fk)<=.05)||(!ord(b.km)&&ord(j[2]));
         if(badSelf){fix.push(b.name+' '+b.km+'→'+j[2]);b.km=j[2]}else keep.push(b.name+' '+b.km+'(자료 '+j[2]+')')}
       if(!b.len&&j[3])b.len=j[3];if(!b.jt&&j[4]){b.jt=j[4];nJ++}});
+    // 조사명에서 채운 교량의 이정 확인: 자기 폴더 시작 이정 ~ 다음 폴더 시작 이정 사이여야 함.
+    //   교량 자료에는 정확히 1~5km 어긋난 이정이 있음(예: 칠괴교 20.03 ↔ 실제 19.03) → 정수 km 만큼 옮겨 맞추고, 안 되면 폴더 시작 이정으로
+    // 폴더 시작 이정: 조사명의 이정(…k) → 없으면 폴더 첫 교량 행의 이정
+    const fst={};B.forEach(b=>{if(b.f==null)return;if(b.fkF!=null)fst[b.f]=b.fkF;else if(!b.added&&b.ti===0&&b.km!=null&&fst[b.f]==null)fst[b.f]=b.km});
+    const fks=Object.keys(fst).map(Number).sort((a,b)=>a-b),adj=[];
+    B.forEach(b=>{if(!b.added)return;
+      // 쌍둥이 교량(서정천교(제천0)·(제천1)처럼 이름이 같고 괄호만 다름)은 같은 이정 (교량 자료에 없어도)
+      const tw=B.find(x=>x!==b&&x.f===b.f&&!x.added&&x.km!=null&&nmS(x.name)===nmS(b.name));if(tw){if(tw.km!==b.km){adj.push(b.name+' '+b.km+'→'+tw.km);b.km=tw.km;if(!b.len)b.len=tw.len}return}
+      if(b.km==null||fst[b.f]==null)return;const lo=fst[b.f],nf=fks.find(x=>x>b.f),hi=nf!=null?fst[nf]:null;
+      const ok=v=>sg0*(v-lo)>=-.02&&(hi==null||sg0*(hi-v)>.02);if(ok(b.km))return;
+      let best=null;for(const n of [1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,7,-7,8,-8,9,-9]){const v=+(b.km+n).toFixed(3);if(ok(v)){best=v;break}}   // 가장 적게 옮기는 쪽
+      const nv=best!=null?best:lo;adj.push(b.name+' '+b.km+'→'+nv);b.km=nv});
+    if(adj.length)log('⚠ 교량 자료 이정이 폴더 범위를 벗어나 고침: '+adj.join(', '));
     log('교량 자료에서 채움: 이정 '+nF+'개 · 신축이음 형식 '+nJ+'개');
     if(fix.length)log('⚠ 파일 이정이 조사명·순서와 맞지 않아 교량 자료 값으로 고침: '+fix.join(', '));
     if(keep.length)log('ⓘ 교량 자료와 이정이 다르지만 파일 값을 씀 '+keep.length+'개: '+keep.slice(0,6).join(', ')+(keep.length>6?' …':''))}catch(e){log('⚠ 교량 자료(joints.json)를 불러오지 못했습니다')}
