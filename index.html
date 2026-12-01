@@ -144,14 +144,25 @@ L.control.layers(BASES,null,{collapsed:true}).addTo(map);
 map.on('baselayerchange',e=>{try{localStorage.setItem('baseMap',e.name)}catch(x){}});
 let dir='대전',tab='list',layer=L.layerGroup().addTo(map),rl=L.layerGroup().addTo(map),marks={},first=true;
 const lines={'대전':D.lineA,'당진':D.lineB,'제천':PJ.line};
-function setTitle(){const t=RT[dir].route+' 신축이음 교량 · 회차 루트';$('ttl').textContent=t;document.title=t;$('foot').textContent=RT[dir].foot;$('dirSel').value=dir}
+/* 기본 노선(대전당진선·평택제천선) 보이기: false = 숨김(자료는 그대로 남아 있음, true 로 바꾸면 다시 보임) */
+const BUILTIN=false;
+const vis=k=>!!(k&&D[k]&&RT[k]&&(BUILTIN||RT[k].user));
+const firstVis=()=>[...$('dirSel').querySelectorAll('option')].map(o=>o.value).find(vis)||null;
+function setTitle(){
+  const nr=$('noRt');if(nr)nr.style.display=dir?'none':'';
+  if(!dir){const t='신축이음 교량 조사 지도';$('ttl').textContent=t;document.title=t;$('foot').textContent='배경지도 © 국토교통부 브이월드';$('dirSel').value='';return}
+  const t=RT[dir].route+' 신축이음 교량 · 회차 루트';$('ttl').textContent=t;document.title=t;$('foot').textContent=RT[dir].foot;$('dirSel').value=dir}
 const $=id=>document.getElementById(id);
+if(!BUILTIN){$('dirSel').innerHTML='<option value="" id="noRt">노선 없음 — "노선 추가"에서 만드세요</option>';dir=null}
 const GC=g=>/^양호$/.test(g)?'#2e7d32':/양호/.test(g)?'#558b2f':g==='보통'?'#f9a825':g==='주의'?'#ef6c00':'#c62828';
 function taLayer(){D.ta.forEach(t=>{const ic=L.divIcon({className:'',html:'<div class="tam" style="background:'+GC(t.g)+'"></div>',iconSize:[18,18],iconAnchor:[9,9]});L.marker(t.pt,{icon:ic,zIndexOffset:300}).bindPopup('<b>'+esc(t.n)+' 회차 지점</b> <span class="g" style="background:'+GC(t.g)+'">'+esc(t.g)+'</span><br>'+esc(t.how)+'<br><small>영업소 밖 회차 구간 약 '+t.loop+'km(진출~재진입 램프 포함, 지도 경로 기준)</small>',{maxWidth:320}).addTo(layer)})}
 function icLayer(){if(RT[dir].gen){ICS[dir].forEach(c=>{const ic=L.divIcon({className:'',html:'<div class="icm'+(c.k==='JCT'?' j':'')+'">'+esc(c.n.replace(/IC|JCT/,''))+'</div>',iconSize:null});L.marker([c.lat,c.lng],{icon:ic,zIndexOffset:-100}).bindPopup('<b>'+esc(c.n)+'</b> (노선 약 '+c.km+' km)').addTo(layer)});return}
   taLayer();D.ics.forEach(c=>{const ic=L.divIcon({className:'',html:'<div class="icm'+(c.k==='JCT'?' j':'')+(c.n==='마곡사IC'?' h':'')+'">'+esc(c.n.replace(/IC|JCT/,''))+'</div>',iconSize:null});L.marker([c.lat,c.lng],{icon:ic,zIndexOffset:-100}).bindPopup('<b>'+esc(c.n)+'</b> ('+c.km+' km)<br>'+esc(c.d)).addTo(layer)})}
+function noRouteMsg(){return '<div class="box addb"><h3>등록된 노선이 없습니다</h3><p class="hint">조사 순서 파일(CSV·엑셀)을 첨부해 노선을 만드세요.</p><button class="ab" onclick="document.querySelector(\'#tabs [data-t=add]\').click()">노선 추가하러 가기</button></div>'}
 function draw(){
   layer.clearLayers();rl.clearLayers();marks={};$('det').style.display='none';
+  if(tab==='list')$('lhd').style.display=dir?'':'none';
+  if(!dir){$('cnt').textContent='';if(tab==='list')$('body').innerHTML=noRouteMsg();map.setView([36.4,127.6],7);return}
   const q=$('q').value.trim(),showAll=$('sv').checked;
   L.polyline(lines[dir],{color:'#1f4e79',weight:5,opacity:.45}).addTo(layer);
   icLayer();
@@ -222,6 +233,7 @@ function showGroup(g){
 }
 window.showGroupId=id=>{const g=groups(dir).find(x=>x.id===id);if(g)showGroup(g)};
 function info(){
+  if(!dir){$('body').innerHTML=noRouteMsg();return}
   if(RT[dir].gen){$('body').innerHTML='<div class="box"><table class="ic"><thead><tr><th>시설</th><th>노선 거리</th></tr></thead><tbody>'+ICS[dir].map(c=>'<tr class="'+(c.k==='JCT'?'j':'')+'"><td><b>'+esc(c.n)+'</b></td><td>약 '+c.km+' km</td></tr>').join('')+'</tbody></table>'+
     '<h3>'+esc(RT[dir].route)+' 기준</h3><ul><li>교량·폴더: 조사 순서 파일(00_폴더목록). 이정=A1(교량 시작), A2=A1+교장. 폴더 = 측정 묶음(앞 묶음 A2 ~ 다음 교량 A1 간격 400m 이내).</li><li>노선·IC/JC: OpenStreetMap 평택제천고속도로 제천방향 차로. 노선 거리는 지도상 거리로 공식 이정과 다를 수 있습니다.</li><li>교량 시작점: OSM 교량 구간(이름 또는 이정 근처에서 연장이 맞는 구간) → 없으면 이정(A1)으로 계산(점선 핀).</li><li>회차: 미리 계산한 회차 지점(◆)은 없습니다. 카카오맵이 앞쪽 IC에서 회차해 교량(묶음)을 시작점부터 다시 지나도록 경유지를 넣어 안내합니다.</li></ul></div>';return}
   const rows=D.tbl.map(t=>{const j=/JCT/.test(t[0])&&t[0]!=='예산JCT';return '<tr class="'+(j?'j':'')+(t[0]==='마곡사IC'?' h':'')+'"><td><b>'+esc(t[0])+'</b><br><small>'+esc(t[1])+' km</small>'+(t[2]&&t[2]!=='-'?'<br><span class="g" style="background:'+GC(t[2])+'">'+esc(t[2])+'</span>':'')+'</td>'+[[t[3],t[4]],[t[5],t[6]]].map(p=>'<td style="white-space:nowrap">'+(p[0]==='-'?'-':'출<span class="'+(p[0]==='×'?'no':'')+'">'+p[0]+'</span> 입<span class="'+(p[1]==='×'?'no':'')+'">'+p[1]+'</span>')+'</td>').join('')+'<td>'+esc(t[7])+'</td></tr>'}).join('');
@@ -231,7 +243,7 @@ function info(){
 }
 $('body').addEventListener('click',e=>{const gh=e.target.closest('.grp');if(gh){showGroupId(gh.dataset.g);return}const it=e.target.closest('.it');if(!it)return;const r=D[dir].find(x=>String(x.no)===it.dataset.n);const m=marks[r.no];if(r.sv)showBridge(r);else{map.setView(m.getLatLng(),15)}m.openPopup()});
 // 노선·방향 드롭다운
-$('dirSel').addEventListener('change',()=>{dir=$('dirSel').value;try{localStorage.setItem('dir',dir)}catch(e){}setTitle();$('q').value='';draw();if(tab==='info')info()});
+$('dirSel').addEventListener('change',()=>{dir=$('dirSel').value||null;try{localStorage.setItem('dir',dir)}catch(e){}setTitle();$('q').value='';draw();if(tab==='info')info()});
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;[...$('tabs').children].forEach(x=>x.classList.toggle('on',x===b));$('lhd').style.display=tab==='list'?'':'none';if(tab==='info'){$('det').style.display='none';info();$('body').scrollTop=0}else if(tab==='add'){$('det').style.display='none';addUI();$('body').scrollTop=0}else draw()};
 $('q').addEventListener('input',draw);$('sv').addEventListener('change',draw);
 
@@ -474,6 +486,7 @@ function gpsStart(){
 }
 // 안드로이드 앱: 화면이 꺼져도 알림을 주도록 조사 대상(묶음·단독 교량 시작점)을 앱에 전달
 function appTargets(){if(!window.BridgeApp)return;try{
+  if(!dir){BridgeApp.setTargets('[]','교량 조사');return}
   const T=groups(dir).map(g=>{const p=ptAt(dir,g.s0);return {n:g.id?'묶음 '+g.id+' · 교량 '+g.m.length+'개 ('+nmS(g.m[0].r.name)+'~)':g.m[0].r.name,a:+p[0],o:+p[1]}});
   BridgeApp.setTargets(JSON.stringify(T),RT[dir].route+' '+RT[dir].dn)}catch(e){}}
 function gpsStop(){
@@ -505,6 +518,7 @@ function onPos(p){
 }
 
 function panel(ll,acc,spd){
+  if(!dir){gp.innerHTML='<div class="r1"><span>GPS 정확도 ±'+Math.round(acc)+' m</span></div><div class="warn">노선이 없습니다. "노선 추가"에서 노선을 만들면 다음 교량을 안내합니다.</div>';gp.style.display='block';return}
   const me=snap(dir,ll),showAll=$('sv').checked,onR=me.d<400;
   // 진행방향 판정: 노선상 위치(s)가 줄어들면 반대방향
   hist.push({s:me.s,on:onR});if(hist.length>12)hist.shift();
@@ -584,7 +598,7 @@ function addRoute(R){
   op.textContent=R.route+' · '+R.dn+(R.draft?' (이 기기만)':'');
 }
 function removeRoute(id){delete D[id];delete lines[id];delete ICS[id];delete RT[id];const op=$('dirSel').querySelector('option[value="'+id+'"]');if(op){const og=op.parentNode;op.remove();if(og.tagName==='OPTGROUP'&&!og.children.length)og.remove()}
-  if(dir===id){dir='대전';setTitle();draw()}}
+  if(dir===id){dir=firstVis();setTitle();draw()}}
 async function loadUserRoutes(){
   try{const r=await fetch(GAS_URL?GAS_URL+'?t='+Date.now():'routes.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();USER={routes:(j.routes||[]).filter(x=>cleanRoute(x))};USER.routes.forEach(addRoute)}}catch(e){}
   try{JSON.parse(lsGet('draftRoutes')||'[]').forEach(R=>{if(!(USER.routes||[]).some(x=>x.id===R.id)){R.draft=1;addRoute(R)}})}catch(e){}
@@ -699,9 +713,9 @@ function addUI(){
 }
 
 // 마지막으로 고른 노선·방향으로 시작 (사이트·이 기기 노선을 불러온 뒤 다시 확인)
-try{const sd=localStorage.getItem('dir');if(sd&&D[sd])dir=sd}catch(e){}
+try{const sd=localStorage.getItem('dir');if(vis(sd))dir=sd}catch(e){}
 setTitle();draw();
 if(TEST)window.__rb={readTable,tableToBridges,buildRoute,addRoute,saveToSite,deleteFromSite,loadUserRoutes,addUI,PJ,appTargets,USER:()=>USER,onPos,ptAt,groups,dir:()=>dir,CFG:()=>CFG};
-loadUserRoutes().then(()=>{const sd=lsGet('dir');if(sd&&D[sd]&&sd!==dir){dir=sd;setTitle();draw()}});
+loadUserRoutes().then(()=>{const sd=lsGet('dir');const nd=vis(sd)?sd:(dir||firstVis());if(nd!==dir){dir=nd;setTitle();if(tab==='list')draw();else if(tab==='info')info()}else if(!dir&&tab==='list')draw()});
 }
 </script></body></html>
