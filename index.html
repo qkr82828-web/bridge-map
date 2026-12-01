@@ -159,12 +159,13 @@ function setTitle(){
   if(!dir){const t='신축이음 교량 조사 지도';$('ttl').textContent=t;document.title=t;$('foot').textContent='배경지도 © 국토교통부 브이월드';$('dirSel').value='';return}
   const t=RT[dir].route+' 신축이음 교량 · 회차 루트';$('ttl').textContent=t;document.title=t;$('foot').textContent=RT[dir].foot;$('dirSel').value=dir}
 const $=id=>document.getElementById(id);
-if(!BUILTIN){$('dirSel').innerHTML='<option value="" id="noRt">노선 없음 — "노선 추가"에서 만드세요</option>';dir=null}
+let ROUTES_LOADING=true;   // 저장 서버(구글 Apps Script)에서 노선을 받는 중 (보통 5~10초)
+if(!BUILTIN){$('dirSel').innerHTML='<option value="" id="noRt">노선 불러오는 중…</option>';dir=null}
 const GC=g=>/^양호$/.test(g)?'#2e7d32':/양호/.test(g)?'#558b2f':g==='보통'?'#f9a825':g==='주의'?'#ef6c00':'#c62828';
 function taLayer(){D.ta.forEach(t=>{const ic=L.divIcon({className:'',html:'<div class="tam" style="background:'+GC(t.g)+'"></div>',iconSize:[18,18],iconAnchor:[9,9]});L.marker(t.pt,{icon:ic,zIndexOffset:300}).bindPopup('<b>'+esc(t.n)+' 회차 지점</b> <span class="g" style="background:'+GC(t.g)+'">'+esc(t.g)+'</span><br>'+esc(t.how)+'<br><small>영업소 밖 회차 구간 약 '+t.loop+'km(진출~재진입 램프 포함, 지도 경로 기준)</small>',{maxWidth:320}).addTo(layer)})}
 function icLayer(){if(RT[dir].gen){ICS[dir].forEach(c=>{const ic=L.divIcon({className:'',html:'<div class="icm'+(c.k==='JCT'?' j':'')+'">'+esc(c.n.replace(/IC|JCT/,''))+'</div>',iconSize:null});L.marker([c.lat,c.lng],{icon:ic,zIndexOffset:-100}).bindPopup('<b>'+esc(c.n)+'</b> (노선 약 '+c.km+' km)').addTo(layer)});return}
   taLayer();D.ics.forEach(c=>{const ic=L.divIcon({className:'',html:'<div class="icm'+(c.k==='JCT'?' j':'')+(c.n==='마곡사IC'?' h':'')+'">'+esc(c.n.replace(/IC|JCT/,''))+'</div>',iconSize:null});L.marker([c.lat,c.lng],{icon:ic,zIndexOffset:-100}).bindPopup('<b>'+esc(c.n)+'</b> ('+c.km+' km)<br>'+esc(c.d)).addTo(layer)})}
-function noRouteMsg(){return '<div class="box addb"><h3>등록된 노선이 없습니다</h3><p class="hint">조사 순서 파일(CSV·엑셀)을 첨부해 노선을 만드세요.</p><button class="ab" onclick="document.querySelector(\'#tabs [data-t=add]\').click()">노선 추가하러 가기</button></div>'}
+function noRouteMsg(){if(ROUTES_LOADING)return '<div class="box addb"><h3>노선을 불러오는 중…</h3><p class="hint">저장된 노선을 받고 있습니다. 처음 열 때는 10초 정도 걸릴 수 있습니다.</p></div>';return '<div class="box addb"><h3>등록된 노선이 없습니다</h3><p class="hint">조사 순서 파일(CSV·엑셀)을 첨부해 노선을 만드세요.</p><button class="ab" onclick="document.querySelector(\'#tabs [data-t=add]\').click()">노선 추가하러 가기</button></div>'}
 function draw(){
   layer.clearLayers();rl.clearLayers();marks={};$('det').style.display='none';
   if(tab==='list')$('lhd').style.display=dir?'':'none';
@@ -480,7 +481,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-01e';
+const PAGE_VER='2026-12-01f';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -617,9 +618,17 @@ function addRoute(R){
 }
 function removeRoute(id){delete D[id];delete lines[id];delete ICS[id];delete RT[id];const op=$('dirSel').querySelector('option[value="'+id+'"]');if(op){const og=op.parentNode;op.remove();if(og.tagName==='OPTGROUP'&&!og.children.length)og.remove()}
   if(dir===id){dir=firstVis();setTitle();draw()}}
+// 저장 서버 응답이 느려서(5~10초) 마지막으로 받은 노선을 이 기기에 기억해 두고 열자마자 먼저 보여 줌 → 서버 응답이 오면 바뀐 것만 갱신
+let CACHED={};const CHANGED=new Set();
+function loadCachedRoutes(){try{JSON.parse(lsGet('routesCache')||'[]').forEach(R=>{if(cleanRoute(R)){CACHED[R.id]=JSON.stringify(R);addRoute(R)}})}catch(e){}}
 async function loadUserRoutes(){
-  try{const r=await fetch(GAS_URL?GAS_URL+'?t='+Date.now():'routes.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();USER={routes:(j.routes||[]).filter(x=>cleanRoute(x))};USER.routes.forEach(addRoute)}}catch(e){}
+  try{const r=await fetch(GAS_URL?GAS_URL+'?t='+Date.now():'routes.json?t='+Date.now(),{cache:'no-store'});
+    if(r.ok){const j=await r.json();USER={routes:(j.routes||[]).filter(x=>cleanRoute(x))};
+      const ids=new Set(USER.routes.map(R=>R.id));Object.keys(CACHED).forEach(id=>{if(!ids.has(id)){CHANGED.add(id);removeRoute(id)}});   // 다른 사람이 지운 노선
+      USER.routes.forEach(R=>{const s=JSON.stringify(R);if(CACHED[R.id]!==s){CHANGED.add(R.id);addRoute(R)}});
+      try{localStorage.setItem('routesCache',JSON.stringify(USER.routes))}catch(e){}}}catch(e){}
   try{JSON.parse(lsGet('draftRoutes')||'[]').forEach(R=>{if(!(USER.routes||[]).some(x=>x.id===R.id)){R.draft=1;addRoute(R)}})}catch(e){}
+  ROUTES_LOADING=false;const nr=$('noRt');if(nr)nr.textContent='노선 없음 — "노선 추가"에서 만드세요';
 }
 const loadScript=u=>new Promise((ok,no)=>{if(document.querySelector('script[src="'+u+'"]'))return ok();const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('엑셀 읽기 라이브러리를 불러오지 못했습니다(인터넷 확인)'));document.head.appendChild(s)});
 function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}if(f!==''||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>String(x).trim()!==''))}
@@ -841,9 +850,13 @@ function addUI(){
 }
 
 // 마지막으로 고른 노선·방향으로 시작 (사이트·이 기기 노선을 불러온 뒤 다시 확인)
-try{const sd=localStorage.getItem('dir');if(vis(sd))dir=sd}catch(e){}
+loadCachedRoutes();   // 이 기기에 기억된 노선을 먼저 보여 줌
+try{const sd=localStorage.getItem('dir');if(vis(sd))dir=sd;else if(!dir)dir=firstVis()}catch(e){}
 setTitle();draw();
 if(TEST)window.__rb={readTable,tableToBridges,buildRoute,addRoute,saveToSite,deleteFromSite,loadUserRoutes,addUI,PJ,appTargets,USER:()=>USER,onPos,ptAt,groups,dir:()=>dir,CFG:()=>CFG};
-loadUserRoutes().then(()=>{const sd=lsGet('dir');const nd=vis(sd)?sd:(dir||firstVis());if(nd!==dir){dir=nd;setTitle();if(tab==='list')draw();else if(tab==='info')info()}else if(!dir&&tab==='list')draw()});
+loadUserRoutes().then(()=>{const sd=lsGet('dir');const nd=vis(sd)?sd:(vis(dir)?dir:firstVis());
+  if(nd!==dir){dir=nd;setTitle();if(tab==='list')draw();else if(tab==='info')info()}
+  else if(dir&&CHANGED.has(dir)){const c=map.getCenter(),z=map.getZoom(),wasFirst=!Object.keys(CACHED).length;setTitle();if(tab==='list'){draw();if(!wasFirst)map.setView(c,z,{animate:false})}else if(tab==='info')info();if(gWatch!=null)appTargets()}   // 보고 있던 노선이 바뀌었으면 화면 위치 그대로 갱신
+  else if(!dir&&tab==='list')draw()});
 }
 </script></body></html>
