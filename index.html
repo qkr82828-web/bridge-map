@@ -66,7 +66,8 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 .numsw button.on{border-color:#1f4e79;background:#1f4e79;color:#fff;font-weight:700}
 /* 묶음 풀기/묶기 · 순서 편집 */
 .gx{display:block;margin:4px 0 0 auto;border:1.5px solid #ff8f00;background:#fff;color:#b26a00;border-radius:12px;padding:2px 9px;font:600 11.5px/1.4 inherit;font-family:inherit;cursor:pointer}
-.gx.j{border-color:#1f4e79;color:#1f4e79}
+.it.hid{display:none}
+.grp.folded{border-bottom-style:dashed}
 .edb{margin-left:auto!important;border-color:#888!important}
 .edb.on{background:#c0392b!important;border-color:#c0392b!important;color:#fff!important}
 .edbar{position:sticky;top:0;z-index:2;background:#fff8e1;border-bottom:1px solid #f3d9b5;padding:8px 12px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
@@ -189,7 +190,7 @@ function draw(){
   layer.clearLayers();rl.clearLayers();marks={};$('det').style.display='none';
   if(tab==='list')$('lhd').style.display=dir?'':'none';
   if(!dir){$('cnt').textContent='';if(tab==='list')$('body').innerHTML=noRouteMsg();map.setView([36.4,127.6],7);return}
-  if(EDIT&&EDIT_DIR!==dir){EDIT=false;ESEL.clear();edLayout(false)}   // 다른 노선으로 바꾸면 편집 끝
+  if(EDIT&&EDIT_DIR!==dir)finishEdit();   // 다른 노선으로 바꾸면 편집 끝(바꾼 순서는 저장)
   document.body.classList.toggle('editing',EDIT&&tab==='list');
   {const ns=$('numsw');ns.style.display=RT[dir].gen?'':'none';ns.querySelectorAll('button[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===numMode));$('edBtn').classList.toggle('on',EDIT);$('edBtn').textContent=EDIT?'편집 끝내기':'✎ 순서 편집'}
   groups(dir);   // 조사순 번호(fl) 준비
@@ -212,8 +213,8 @@ function draw(){
     if(pf&&!rh&&!isF(r)){h+='<div class="gap">'+esc(r.sec)+' — 1102 번호 1번부터</div>';rh=true}
     if(!hit)return; r.sv?nsv++:nx++;
     const grp=r.sv?grpOf(dir,r):null;
-    if(grp&&!seen[grp.id]){seen[grp.id]=1;h+='<div class="grp" data-g="'+grp.id+'"><span class="gb">'+grp.id+'</span><span><b>묶음 '+grp.id+' · 교량 '+grp.m.length+'개</b><small>'+esc(grpNames(grp))+' · 진행순 '+grp.m.map(x=>NUM(x.r)).join('→')+'</small></span><span class="km">약 '+fmtD(grp.s1-grp.s0)+(gen?'<button class="gx" data-split="'+grp.f+'" title="묶음을 풀어 교량 하나씩 조사">풀기</button>':'')+'</span></div>'}
-    const sg=gen&&!grp?(bs(dir).find(y=>y.r===r)||{}).g:null,spl=sg&&sg.split;
+    const fk=grp?(grp.key||grp.id):null,fo=grp&&foldHas(dir,fk);   // 묶음 접기(이 기기 화면만)
+    if(grp&&!seen[grp.id]){seen[grp.id]=1;h+='<div class="grp'+(fo?' folded':'')+'" data-g="'+grp.id+'"><span class="gb">'+grp.id+'</span><span><b>묶음 '+grp.id+' · 교량 '+grp.m.length+'개</b><small>'+esc(grpNames(grp))+' · 진행순 '+grp.m.map(x=>NUM(x.r)).join('→')+'</small></span><span class="km">약 '+fmtD(grp.s1-grp.s0)+'<button class="gx" data-fold="'+esc(fk)+'" title="묶음 안 교량 목록 열기/닫기">'+(fo?'펼치기 ▾':'접기 ▴')+'</button></span></div>'}
     // 핀 = 교량 시작점(진행방향), 교량 구간(시작~끝)은 색 띠로 표시. 점선 핀 = 시작점이 추정(OSM 교량 구간 없음)
     const est=r.st?r.ss===0:r.acc==='이정 보간(추정)',sz=r.sv?26:16,sp=spanOf(dir,r);
     if(r.st)L.polyline(subLine(dir,sp.s0,sp.s1),{color:r.sv?col(r.jt):'#9aa0a6',weight:r.sv?7:4,opacity:r.sv?.9:.7,dashArray:est?'6 5':null,interactive:false}).addTo(layer);
@@ -222,7 +223,7 @@ function draw(){
     m.bindPopup('<b>'+(r.sv?NUM(r)+'. ':'')+esc(r.name)+'</b><table class="pop">'+(RT[dir].gen?[['이정(A1)',r.km+' km'],['신축이음',r.jt],['연장',r.len+' m'],['상부형식',r.sup],['구간',r.fr+' ~ '+r.to],['폴더',r.fn],['위치 근거',r.acc]]:[['이정',(r.pk??r.km)+' km'],['신축이음',r.jt],['교량구분',r.type],['연장',r.len+' m'],['상부형식',r.sup],['상태등급',r.grade],['1102 조사지점',r.sv?r.pts:'1102에 없음'],['위치 근거',r.acc]]).concat([['핀 위치',r.st?(r.ss?'교량 시작점 (OSM 교량 구간 기준)':(RT[dir].gen?'교량 시작점 (이정 A1로 계산)':'교량 시작점 (추정: 위치점 ±연장/2)')):'교량 위치점']]).map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table>'+(grp?'<div style="margin-top:4px;font-size:12px;color:#b26a00"><b>묶음 '+grp.id+'</b> · 교량 '+grp.m.length+'개 함께 측정</div><button class="kk" onclick="kakaoGoGrp(\''+grp.id+'\')">카카오맵 회차 길안내 (묶음 '+grp.id+' 전체)</button>':r.sv?'<button class="kk" onclick="kakaoGo('+r.no+')">카카오맵으로 회차 길안내</button>':''));
     m.on('click',()=>{if(r.sv)showBridge(r)});
     marks[r.no]=m;
-    h+='<div class="it'+(r.sv?'':' off')+(grp?' ing':'')+'" data-n="'+r.no+'"><span class="n" style="background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'–')+'</span><span><b>'+esc(r.name)+'</b><small>'+(grp?'<em class="gm">묶음 '+grp.id+'</em> ':'')+esc(r.jt)+' · '+r.len+'m'+(est?' · 추정위치':'')+'</small></span><span class="km">'+(r.pk??r.km)+' km'+(r.rt?'<i>놓치면 +'+r.rt.t+'km</i>':'')+(spl?'<button class="gx j" data-join="'+sg.f+'" title="풀었던 묶음을 다시 묶기">묶기</button>':'')+'</span></div>';
+    h+='<div class="it'+(r.sv?'':' off')+(grp?' ing':'')+(fo?' hid':'')+'"'+(grp?' data-in="'+esc(fk)+'"':'')+' data-n="'+r.no+'"><span class="n" style="background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'–')+'</span><span><b>'+esc(r.name)+'</b><small>'+(grp?'<em class="gm">묶음 '+grp.id+'</em> ':'')+esc(r.jt)+' · '+r.len+'m'+(est?' · 추정위치':'')+'</small></span><span class="km">'+(r.pk??r.km)+' km'+(r.rt?'<i>놓치면 +'+r.rt.t+'km</i>':'')+'</span></div>';
   });
   const G=groups(dir),gm=G.filter(g=>g.id);
   $('cnt').textContent=RT[dir].gen?RT[dir].route+' '+RT[dir].dn+' 조사 교량 '+nsv+'개 · 폴더 '+G.length+'개(2개 이상 묶음 '+gm.length+'개)':dir+'방향 1102 공통 교량 '+nsv+'개'+(nx?' (+ 1102에 없는 '+nx+'개)':'')+' · 400m 묶음 '+gm.length+'개 → 측정 지점 '+G.length+'곳';
@@ -274,29 +275,37 @@ function info(){
   '<h3>회차 루트 계산 기준</h3><ul><li>지나친 뒤 첫 진출 가능 IC에서 회차 → 반대방향으로 교량을 지나 첫 IC에서 회차 → 재진입 후 측정.</li><li><b>회차 지점(◆)</b>: 영업소 밖에서 차를 돌리는 곳을 지도 경로(OSM 도로망 최단경로)로 찾고 위성사진으로 확인한 결과. 색 = 대형차 기준 판단(초록 양호 · 노랑 보통 · 주황 주의 · 빨강 곤란 가능). 현장·로드뷰 확인 전 추정입니다.</li><li><b>예산JCT</b>: 지도상 연결로만 돌아 반대방향으로 합류할 수 있어(영업소·일반도로 없음) 회차 지점에 포함. 실제 통행 가능 여부 확인 필요.</li><li>교량이 IC 중심 400m(예산JCT는 1km) 안이면 램프 분기·합류 위치가 불확실해 다음 IC로 계산(단축안은 교량 상세에 표시).</li><li>거리=본선 이정 차 + 회차 구간(영업소 밖 경로) 거리, 시간=대형차 80km/h + 회차 1회 5분(예산JCT 3분, 마곡사 15분) 추정.</li></ul>'+
   '<h3>유의사항</h3><ul><li><b>착오진출 기본요금 감면</b>(2026.10.1~): 같은 영업소로 15분 안에 재진입하면 기본요금 900원 면제 — 하이패스 등 전자지불 차량, 차량당 연 3회까지.</li><li><b>영업소 회차로</b>는 잘못 진입한 차량용이라 이 회차에는 쓰지 않음 — 영업소를 통과(정산)한 뒤 바깥 도로에서 돌아 같은 영업소로 재진입하는 것으로 계산.</li><li><b>마곡사IC</b>는 하프IC — 대전방향으로는 나갈 수 없고, 당진방향 진출 후 일반도로에서 회차해야 대전방향 진입 가능.</li><li>휴게소(면천·예산·신풍·공주, 양방향)는 회차 지점으로 쓰지 않음.</li><li>분기점(예산·서공주·공주JCT)에서는 본선 유지. 세종JCT(세종포천선)는 공사 중으로 반영 안 함.</li></ul></div>';
 }
-/* ===== 묶음 풀기/묶기 · 순서 편집 (이 기기에만 저장, 삭제 기능 없음) ===== */
-let EDIT=false,EDIT_DIR=null,noClick=0;const ESEL=new Set();
+/* ===== 순서 편집 (팀 공용: 저장 서버에 저장, 삭제 기능 없음) · 묶음 접기/펼치기(이 기기 화면만) ===== */
+let EDIT=false,EDIT_DIR=null,EDIT_SNAP=null,noClick=0;const ESEL=new Set();
 function redrawKeep(){const c=map.getCenter(),z=map.getZoom(),st=$('body').scrollTop;draw();map.setView(c,z,{animate:false});$('body').scrollTop=st;
   if(gWatch!=null)appTargets();if(typeof last!=='undefined'&&last)panel(last.ll,last.acc,last.spd)}
 const curKeys=()=>units(dir).map(g=>g.key);
-function splitF(f){const st=ordSt(dir),sp=new Set(st.split||[]);sp.add(f);const g=groups(dir).find(x=>x.key==='F'+f);
-  let O=(st.order||[]).length?curKeys():[];if(g&&O.length){const i=O.indexOf('F'+f);if(i>=0)O.splice(i,1,...g.m.map(x=>'B'+x.r.no))}
-  ordSave(dir,{order:O,split:[...sp]});redrawKeep()}
-function joinF(f){const st=ordSt(dir),sp=new Set(st.split||[]);sp.delete(f);const nos=bs(dir).filter(x=>x.r.f===f).map(x=>'B'+x.r.no);
-  let O=(st.order||[]).length?curKeys():[];if(O.length){const i=O.findIndex(k=>nos.includes(k));O=O.filter(k=>!nos.includes(k));if(i>=0)O.splice(Math.min(i,O.length),0,'F'+f)}
-  ordSave(dir,{order:O,split:[...sp]});redrawKeep()}
+// 알림 띠(지도 위): 저장 결과 등
+function note(msg,bad){const t=$('atoast');if(!t)return;t.textContent=msg;t.style.background=bad?'#c0392b':'#1f4e79';t.style.display='block';clearTimeout(note.tm);note.tm=setTimeout(()=>{t.style.display='none';t.style.background=''},bad?6000:3500)}
+// 바꾼 순서를 저장 서버에 저장 → 팀 전체 적용. (서버가 'order' 명령을 모르면 노선 전체를 다시 저장)
+async function saveOrd(d){const o=ORD[d]||null;
+  try{const dr=JSON.parse(lsGet('draftRoutes')||'[]'),di=dr.findIndex(x=>x.id===d);
+    if(di>=0&&!(USER.routes||[]).some(x=>x.id===d)){dr[di].ord=o;lsSet('draftRoutes',JSON.stringify(dr));note('이 기기에만 있는 노선이라 순서도 이 기기에만 저장했습니다');return}}catch(e){}
+  note('순서를 저장하는 중…');
+  try{try{await gas({op:'order',id:d,ord:o})}
+    catch(e){if(!/unknown op/i.test(e.message))throw e;const R=(USER.routes||[]).find(x=>x.id===d);if(!R)throw new Error('저장된 노선을 찾지 못했습니다');const rr={...R,ord:o};if(!o)delete rr.ord;await gas({op:'save',route:rr})}
+    const S=(USER.routes||[]).find(x=>x.id===d);if(S&&typeof CACHED!=='undefined')CACHED[d]=JSON.stringify(S);try{localStorage.setItem('routesCache',JSON.stringify(USER.routes))}catch(e){}
+    note('순서를 저장했습니다 — 팀 전체에 적용(다른 휴대폰은 새로 열면 보임)')}
+  catch(e){note('⚠ 순서 저장 실패: '+e.message+' — 지금 이 화면에만 적용됨',1)}}
+function finishEdit(){if(!EDIT)return;const d=EDIT_DIR,changed=JSON.stringify(ORD[d]||null)!==EDIT_SNAP;EDIT=false;ESEL.clear();edLayout(false);if(changed&&d)saveOrd(d)}
 // 휴대폰: 편집하는 동안 지도를 줄여 목록을 크게, 끝나면 원래 높이로
 let edMH=null;const isPhone=()=>window.matchMedia('(max-width:760px)').matches;
 function edLayout(on){if(!isPhone())return;if(on){edMH=$('map').getBoundingClientRect().height;setMH(window.innerHeight*.22)}else if(edMH){setMH(edMH);edMH=null}}
-$('edBtn').addEventListener('click',()=>{EDIT=!EDIT;EDIT_DIR=dir;ESEL.clear();if(tab!=='list')$('tabs').querySelector('[data-t="list"]').click();edLayout(EDIT);redrawKeep();if(EDIT)$('body').scrollTop=0});
+$('edBtn').addEventListener('click',()=>{if(EDIT){finishEdit();redrawKeep();return}
+  EDIT=true;EDIT_DIR=dir;EDIT_SNAP=JSON.stringify(ORD[dir]||null);ESEL.clear();if(tab!=='list')$('tabs').querySelector('[data-t="list"]').click();edLayout(true);redrawKeep();$('body').scrollTop=0});
 function editUI(){
   const U=units(dir),lab=g=>g.m.length>1?(numMode==='f'?String(g.ord):NUM(g.m[0].r)+'~'+NUM(g.m[g.m.length-1].r)):String(NUM(g.m[0].r));
   let h='<div class="edbar"><b>✎ 순서 편집</b><span>① 항목을 눌러 ✔ 선택(여러 개 가능) → ② ✔된 항목을 <b>꾹 눌러</b> 위아래로 끌어 놓기</span><div><button class="ab2" id="edReset">원래 순서로</button><button class="ab" id="edDone">완료</button></div></div><div id="elist">';
   U.forEach(g=>{const on=ESEL.has(g.key),grp=g.m.length>1;
-    h+='<div class="eu'+(on?' on':'')+(grp?' eg':'')+'" data-k="'+g.key+'"><span class="ck">'+(on?'✔':'')+'</span><span class="n">'+esc(lab(g))+'</span><span class="et"><b>'+(grp?'묶음 '+g.id+' · 교량 '+g.m.length+'개':esc(g.m[0].r.name))+'</b><small>'+(grp?esc(g.m.map(x=>nmS(x.r.name)).join(' · ')):esc(g.m[0].r.jt)+' · '+g.m[0].r.km+' km'+(g.split?' · 풀린 묶음':''))+'</small></span><span class="hd">≡</span></div>'});
+    h+='<div class="eu'+(on?' on':'')+(grp?' eg':'')+'" data-k="'+g.key+'"><span class="ck">'+(on?'✔':'')+'</span><span class="n">'+esc(lab(g))+'</span><span class="et"><b>'+(grp?'묶음 '+g.id+' · 교량 '+g.m.length+'개':esc(g.m[0].r.name))+'</b><small>'+(grp?esc(g.m.map(x=>nmS(x.r.name)).join(' · ')):esc(g.m[0].r.jt)+' · '+g.m[0].r.km+' km')+'</small></span><span class="hd">≡</span></div>'});
   $('body').innerHTML=h+'</div>';
-  $('edDone').onclick=()=>{EDIT=false;ESEL.clear();edLayout(false);redrawKeep()};
-  $('edReset').onclick=()=>{if(!confirm('이 노선의 순서와 묶음 풀기를 처음(조사 순서 파일) 상태로 되돌릴까요?'))return;ESEL.clear();ordSave(dir,null);redrawKeep()};
+  $('edDone').onclick=()=>{finishEdit();redrawKeep()};
+  $('edReset').onclick=()=>{if(!confirm('이 노선의 순서를 처음(조사 순서 파일) 순서로 되돌릴까요?\n(완료를 누르면 팀 전체에 적용됩니다)'))return;ESEL.clear();ordSave(dir,null);redrawKeep()};
   // 꾹 눌러 끌기: ✔된 항목을 0.35초 누르면 끌기 시작 → 빨간 선 위치에 놓음 (끌기 전 움직이면 목록 스크롤)
   const el=$('elist'),sc=$('body');let lp=null,drag=null,ins=null,lastY=0,auto=null;
   const items=()=>[...el.querySelectorAll('.eu')];
@@ -306,7 +315,7 @@ function editUI(){
   const move=y=>{lastY=y;const rest=items().filter(e=>!e.classList.contains('on'));let i=rest.findIndex(e=>{const r=e.getBoundingClientRect();return y<r.top+r.height/2});if(i<0)i=rest.length;drag.idx=i;
     if(i<rest.length)el.insertBefore(ins,rest[i]);else el.appendChild(ins)};
   const end=()=>{if(lp){clearTimeout(lp.t);lp=null}if(!drag)return;clearInterval(auto);const K=curKeys(),sel=K.filter(k=>ESEL.has(k)),rest=K.filter(k=>!ESEL.has(k));
-    rest.splice(drag.idx,0,...sel);drag=null;noClick=Date.now()+400;const st=ordSt(dir);ordSave(dir,{order:rest,split:st.split||[]});redrawKeep()};
+    rest.splice(drag.idx,0,...sel);drag=null;noClick=Date.now()+400;ordSave(dir,{order:rest});redrawKeep()};
   el.addEventListener('touchstart',e=>start(e.touches[0].clientY,e.target),{passive:true});
   el.addEventListener('touchmove',e=>{const y=e.touches[0].clientY;if(drag){e.preventDefault();move(y)}else if(lp&&Math.abs(y-lp.y)>8){clearTimeout(lp.t);lp=null}},{passive:false});
   el.addEventListener('touchend',end);el.addEventListener('touchcancel',end);
@@ -316,7 +325,9 @@ function editUI(){
   el.addEventListener('contextmenu',e=>e.preventDefault());
 }
 $('body').addEventListener('click',e=>{
-  const sb=e.target.closest('[data-split],[data-join]');if(sb){e.stopPropagation();if(sb.dataset.split)splitF(+sb.dataset.split);else joinF(+sb.dataset.join);return}
+  // 묶음 접기/펼치기: 묶음 안 교량 줄을 숨기거나 보임
+  const fb=e.target.closest('[data-fold]');if(fb){e.stopPropagation();const k=fb.dataset.fold,on=foldToggle(dir,k);fb.textContent=on?'펼치기 ▾':'접기 ▴';const gh=fb.closest('.grp');if(gh)gh.classList.toggle('folded',on);
+    $('body').querySelectorAll('.it').forEach(it=>{if(it.dataset.in===k)it.classList.toggle('hid',on)});return}
   const eu=e.target.closest('.eu');if(eu){if(Date.now()<noClick)return;const k=eu.dataset.k;if(ESEL.has(k))ESEL.delete(k);else ESEL.add(k);const on=ESEL.has(k);eu.classList.toggle('on',on);eu.querySelector('.ck').textContent=on?'✔':'';return}
   const gh=e.target.closest('.grp');if(gh){showGroupId(gh.dataset.g);return}const it=e.target.closest('.it');if(!it)return;const r=D[dir].find(x=>String(x.no)===it.dataset.n);const m=marks[r.no];if(r.sv)showBridge(r);else{map.setView(m.getLatLng(),15)}m.openPopup()});
 // 노선·방향 드롭다운
@@ -352,21 +363,24 @@ const GAP=400,grps={};
 // 교량 번호: 'b' = 교량순(1,2,3…), 'f' = 조사순(조사 순서 파일의 폴더번호, 묶음이면 3-1·3-2…)
 let numMode=(()=>{try{return localStorage.getItem('numMode')==='f'?'f':'b'}catch(e){return 'b'}})();
 const NUM=r=>numMode==='f'&&r.fl?r.fl:(r.on||r.sn);
-// 이 기기에서 바꾼 조사 순서·묶음 풀기 (노선별, localStorage 'ordState' = {노선id:{order:[단위키…], split:[폴더번호…]}})
-const ordAll=()=>{try{return JSON.parse(localStorage.getItem('ordState')||'{}')||{}}catch(e){return {}}};
-const ordSt=d=>ordAll()[d]||{};
-function ordSave(d,st){const a=ordAll();if(st&&((st.order||[]).length||(st.split||[]).length))a[d]=st;else delete a[d];try{localStorage.setItem('ordState',JSON.stringify(a))}catch(e){}delete grps[d]}
+// 조사 순서(편집으로 바꾼 순서): 노선 안 ord={order:[단위키…]} 로 저장 서버에 함께 저장 → 팀 전체에 같은 순서
+const ORD={};
+const ordSt=d=>ORD[d]||{};
+function ordSave(d,st){ORD[d]=st&&(st.order||[]).length?{order:st.order}:null;delete grps[d]}
 const units=d=>groups(d).units||groups(d);
+// 묶음 접기·펼치기: 화면 보기만 바꾸는 것이라 이 기기에만 기억 (localStorage 'fold' = {노선id:[단위키…]})
+const foldAll=()=>{try{return JSON.parse(localStorage.getItem('fold')||'{}')||{}}catch(e){return {}}};
+const foldHas=(d,k)=>(foldAll()[d]||[]).includes(k);
+function foldToggle(d,k){const a=foldAll(),s=new Set(a[d]||[]);s.has(k)?s.delete(k):s.add(k);a[d]=[...s];if(!a[d].length)delete a[d];try{localStorage.setItem('fold',JSON.stringify(a))}catch(e){}return s.has(k)}
 const gLabel=i=>i<26?String.fromCharCode(65+i):'Z'+(i-25);
 const nmS=n=>String(n).replace(/\([^()]*\)$/,'');
 function groups(d){
   if(grps[d])return grps[d];
   // 평택제천선: 조사 순서 파일의 폴더 = 묶음 (폴더번호를 묶음 이름으로)
-  // 조사 순서 파일로 만든 노선: 폴더 = 묶음. 이 기기에서 '풀기'한 폴더는 교량 하나씩, 편집으로 바꾼 순서를 적용
-  if(RT[d].gen){const S=ordSt(d),sp=new Set(S.split||[]),byF={};bs(d).forEach(x=>{(byF[x.r.f]=byF[x.r.f]||[]).push(x)});
-    const mk=(mm,key,f)=>{mm.forEach((x,i)=>{x.gap=i?x.s0-mm[i-1].s1:null});return {key,f,split:false,m:mm,s0:Math.min(...mm.map(x=>x.s0)),s1:Math.max(...mm.map(x=>x.s1))}};
-    const G=[];Object.keys(byF).map(Number).forEach(f=>{const m=byF[f].sort((a,b)=>a.s0-b.s0);
-      if(m.length>1&&sp.has(f))m.forEach(x=>{const g=mk([x],'B'+x.r.no,f);g.split=true;G.push(g)});else G.push(mk(m,'F'+f,f))});
+  // 조사 순서 파일로 만든 노선: 폴더 = 묶음. 편집으로 바꾼 순서(팀 공용)를 적용
+  if(RT[d].gen){const S=ordSt(d),byF={};bs(d).forEach(x=>{(byF[x.r.f]=byF[x.r.f]||[]).push(x)});
+    const mk=(mm,key,f)=>{mm.forEach((x,i)=>{x.gap=i?x.s0-mm[i-1].s1:null});return {key,f,m:mm,s0:Math.min(...mm.map(x=>x.s0)),s1:Math.max(...mm.map(x=>x.s1))}};
+    const G=[];Object.keys(byF).map(Number).forEach(f=>{const m=byF[f].sort((a,b)=>a.s0-b.s0);G.push(mk(m,'F'+f,f))});
     G.sort((a,b)=>a.s0-b.s0);   // 노선 위 실제 순서 (GPS 안내·알림은 이 순서)
     // 조사 순서: 이 기기에서 바꾼 순서(S.order) → 거기 없는 것은 노선 위 바로 앞 단위 뒤에 끼움
     const byK={};G.forEach(g=>byK[g.key]=g);const O=(S.order||[]).filter(k=>byK[k]),inO=new Set(O);
@@ -562,7 +576,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-01g';
+const PAGE_VER='2026-12-01h';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -681,6 +695,7 @@ function cleanRoute(R){
   if(!R||typeof R.id!=='string'||!/^u_[^"'<>\\&]{1,80}$/.test(R.id)||!Array.isArray(R.line)||!Array.isArray(R.bridges)||!Array.isArray(R.ics))return null;
   const num=v=>{v=+v;return isFinite(v)?v:0},pt=p=>Array.isArray(p)?[num(p[0]),num(p[1])]:null,nv=v=>typeof v==='number'?num(v):clnS(v);
   return {id:R.id,route:clnS(R.route),dn:clnS(R.dn),src:clnS(R.src),created:clnS(R.created),draft:R.draft?1:0,
+    ord:R.ord&&Array.isArray(R.ord.order)?{order:R.ord.order.filter(k=>typeof k==='string'&&/^[FB]\d{1,4}$/.test(k)).slice(0,3000)}:null,   // 팀 공용 조사 순서
     line:R.line.map(pt).filter(Boolean),
     ics:R.ics.map(c=>({n:clnS(c.n),km:num(c.km),lat:num(c.lat),lng:num(c.lng)})),
     bridges:R.bridges.map(b=>({no:num(b.no),km:num(b.km),name:clnS(b.name),jt:clnS(b.jt),len:num(b.len),sup:clnS(b.sup),ic:clnS(b.ic),jc:clnS(b.jc),
@@ -688,7 +703,7 @@ function cleanRoute(R){
 }
 function addRoute(R){
   R=cleanRoute(R);if(!R)return;
-  const id=R.id;[grps,bss,cums,icss].forEach(o=>{delete o[id]});
+  const id=R.id;[grps,bss,cums,icss].forEach(o=>{delete o[id]});ORD[id]=R.ord&&R.ord.order.length?R.ord:null;
   D[id]=R.bridges.map(b=>({no:b.no,km:b.km,name:b.name,div:R.dn,sec:'',jt:b.jt,type:'본선교량',len:b.len,sup:b.sup,grade:'',fr:b.ic,to:b.jc,lat:b.st[0],lng:b.st[1],
     acc:b.ss===2?'OSM 교량명 일치':b.ss===1?'OSM 교량 구간(이정 근접)':'이정(A1) 계산',sv:true,pk:b.km,pts:'',sn:b.sn,f:b.f,fn:b.fn,gapx:b.gapx,st:b.st,en:b.en,ss:b.ss>0?1:0}));
   lines[id]=R.line;ICS[id]=R.ics.map(c=>({...c,k:/JCT/.test(c.n)?'JCT':'IC',d:''}));
@@ -906,7 +921,8 @@ async function gas(body){if(!GAS_URL)throw new Error('저장 서버가 아직 �
   if(!j.ok)throw new Error(j.error||'저장 실패');USER={routes:(j.routes||[]).filter(x=>cleanRoute(x))};return j}
 function saveDraft(R){const dr=JSON.parse(lsGet('draftRoutes')||'[]').filter(x=>x.id!==R.id);dr.push(R);try{lsSet('draftRoutes',JSON.stringify(dr))}catch(e){}}
 function dropDraft(id){lsSet('draftRoutes',JSON.stringify(JSON.parse(lsGet('draftRoutes')||'[]').filter(x=>x.id!==id)))}
-async function saveToSite(R,log){const rr={...R};delete rr.draft;await gas({op:'save',route:rr});
+async function saveToSite(R,log){const rr={...R};delete rr.draft;
+  if(!rr.ord){const old=(USER.routes||[]).find(x=>x.id===R.id);if(old&&old.ord)rr.ord=old.ord}   // 노선을 다시 만들어 저장해도 팀이 정한 순서는 유지await gas({op:'save',route:rr});
   dropDraft(R.id);R.draft=0;addRoute(R);log('사이트에 저장했습니다. 다른 기기에서는 새로고침하면 보입니다.')}
 async function deleteFromSite(id,log){await gas({op:'delete',id});removeRoute(id);log('사이트에서 삭제했습니다.')}
 function addUI(){
