@@ -612,16 +612,48 @@ async function readTable(file){
   return parseCSV(txt.replace(/^\uFEFF/,''));
 }
 // 표 → 교량 목록
+/* 받는 형식 두 가지
+   ① 00_폴더목록: 폴더번호·폴더명·교량명·이정(km,A1)·교장(m)·신축이음장치·IC명·JC명·상부구조형식
+   ② 조사 순서 파일(기본): 조사명·구조물명·본부·지사·노선·방향·차로·이정·시점/종점 위도·경도·조사상태
+      조사명 "번호_이정k_교량1_교량2…" = 측정 묶음(폴더). 묶음의 교량이 행에 없으면 조사명에서 교량을 채움.
+      좌표가 실제 값(위도 33~39, 경도 124~132)이면 그 위치를 사용
+   진행방향: 폴더(또는 행) 순서대로 이정이 커지면 ↑, 작아지면 ↓ (예: 당진방향은 이정이 작아짐) */
 function tableToBridges(rows){
-  const hi=rows.findIndex(r=>r.some(c=>String(c).includes('교량명')));if(hi<0)throw new Error('"교량명" 열을 찾지 못했습니다.');
+  const hi=rows.findIndex(r=>r.some(c=>/교량명|구조물명/.test(String(c))));if(hi<0)throw new Error('"구조물명"(또는 "교량명") 열을 찾지 못했습니다.');
   const H=rows[hi].map(c=>String(c).replace(/\s/g,''));const col=t=>H.findIndex(t);
-  const C={name:col(h=>h.includes('교량명')),km:col(h=>/^이정/.test(h)),len:col(h=>/교장|연장/.test(h)),fno:col(h=>h.includes('폴더번호')),fname:col(h=>h.includes('폴더명')),jt:col(h=>h.includes('신축')),ic:col(h=>/^IC/.test(h)),jc:col(h=>/^JC/.test(h)),sup:col(h=>h.includes('상부'))};
-  if(C.km<0||C.len<0)throw new Error('"이정(km,A1)"·"교장(m)" 열이 필요합니다.');
-  const v=(r,i)=>i<0?'':String(r[i]??'').trim();
-  let B=rows.slice(hi+1).filter(r=>v(r,C.name)&&!isNaN(parseFloat(v(r,C.km)))).map(r=>({name:v(r,C.name),km:+parseFloat(v(r,C.km)),len:+parseFloat(v(r,C.len))||0,jt:v(r,C.jt),ic:v(r,C.ic),jc:v(r,C.jc),sup:v(r,C.sup),f:C.fno>=0&&v(r,C.fno)!==''?+v(r,C.fno):null,fn:v(r,C.fname)}));
+  const C={name:col(h=>/교량명|구조물명/.test(h)),km:col(h=>/^이정/.test(h)),len:col(h=>/교장|연장/.test(h)),fno:col(h=>h.includes('폴더번호')),fname:col(h=>/폴더명|조사명/.test(h)),jt:col(h=>h.includes('신축')),ic:col(h=>/^IC/.test(h)),jc:col(h=>/^JC/.test(h)),sup:col(h=>h.includes('상부')),
+    route:col(h=>h==='노선'),dir:col(h=>h==='방향'),sa:col(h=>/^시점위도/.test(h)),so:col(h=>/^시점경도/.test(h)),ea:col(h=>/^종점위도/.test(h)),eo:col(h=>/^종점경도/.test(h))};
+  if(C.km<0)throw new Error('"이정" 열이 필요합니다.');
+  const v=(r,i)=>i<0?'':String(r[i]??'').trim(),num=s=>{const x=parseFloat(s);return isFinite(x)?x:null};
+  const okLL=(a,o)=>a!=null&&o!=null&&a>33&&a<39&&o>124&&o<132;
+  const W=[],base=n=>String(n).replace(/\([^()]*\)$/,'').trim();
+  let B=rows.slice(hi+1).filter(r=>v(r,C.name)).map((r,i)=>{const sa=num(v(r,C.sa)),so=num(v(r,C.so)),ea=num(v(r,C.ea)),eo=num(v(r,C.eo));
+    return {i,name:v(r,C.name),km:num(v(r,C.km)),len:num(v(r,C.len))||0,jt:v(r,C.jt),ic:v(r,C.ic),jc:v(r,C.jc),sup:v(r,C.sup),
+      f:C.fno>=0&&v(r,C.fno)!==''?+v(r,C.fno):null,fn:v(r,C.fname),route:v(r,C.route),dirN:v(r,C.dir),st:okLL(sa,so)?[sa,so]:null,en:okLL(ea,eo)?[ea,eo]:null,bad:C.sa>=0&&!okLL(sa,so)}});
   if(!B.length)throw new Error('교량 행이 없습니다.');
-  B.sort((a,b)=>a.km-b.km);
-  if(B.some(b=>b.f==null)){let f=0,endM=-1e9;B.forEach(b=>{const a1=b.km*1000;if(a1-endM>400)f++;b.f=f;b.fn=b.fn||('묶음 '+f);endM=Math.max(endM,a1+b.len)})}  // 폴더 없으면 400m 규칙
+  const noKm=B.filter(b=>b.km==null);if(noKm.length)W.push('이정이 비어 있는 행 '+noKm.length+'개: '+noKm.slice(0,5).map(b=>b.name).join(', ')+(noKm.length>5?' …':'')+' → 위치로 계산');
+  const nb=B.filter(b=>b.bad).length;if(nb)W.push('시점·종점 좌표가 실제 값이 아닌 행 '+nb+'개 → 좌표 자료·OpenStreetMap으로 위치 계산');
+  if(C.jt<0)W.push('"신축이음장치" 열이 없어 핀 색이 모두 회색(기타)입니다');
+  // ② 조사명으로 폴더 만들기: 나온 순서대로 1,2,3… (조사명 앞 번호가 순서와 다르면 알려줌)
+  if(C.fno<0&&C.fname>=0&&B.some(b=>/^\d+_/.test(b.fn))){
+    const fns=[...new Set(B.map(b=>b.fn))];
+    fns.forEach((fn,k)=>{const m=fn.match(/^(\d+)_(?:([\d.]+)k_)?(.*)$/)||[],no=m[1]?+m[1]:null;if(no!==k+1)W.push('조사명 번호 확인: "'+fn+'" ('+(k+1)+'번째 폴더)');
+      const rs=B.filter(b=>b.fn===fn);rs.forEach(b=>b.f=k+1);
+      const toks=(m[3]||'').split('_').map(s=>s.trim()).filter(Boolean),fk=m[2]?+m[2]:null;
+      const suf=(rs.map(b=>(b.name.match(/(\([^()]+\))$/)||[])[1]).find(Boolean))||(rs[0].dirN?'('+rs[0].dirN+')':'');
+      toks.forEach((t,ti)=>{const r=rs.find(b=>base(b.name)===t);
+        if(r){r.ti=ti;if(ti===0&&fk!=null&&r.km!=null&&Math.abs(r.km-fk)>.05)W.push('"'+r.name+'" 이정 '+r.km+' ≠ 조사명의 '+fk+'k ("'+fn+'")')}
+        else B.push({i:1e6+B.length,name:t+suf,km:null,len:0,jt:'',ic:'',jc:'',sup:'',f:k+1,fn,ti,route:rs[0].route,dirN:rs[0].dirN,st:null,en:null,added:1})});
+      rs.forEach(r=>{if(r.ti==null){r.ti=toks.length;W.push('"'+r.name+'"이(가) 조사명 "'+fn+'"에 없음')}})});
+    const ad=B.filter(b=>b.added);if(ad.length)W.push('행이 없어 조사명에서 채운 교량 '+ad.length+'개: '+ad.slice(0,6).map(b=>b.name).join(', ')+(ad.length>6?' …':'')+' → 이정·교장은 좌표 자료로 계산');
+  }
+  // 진행방향(이정 증감): 폴더 번호(없으면 행 순서)와 이정의 관계
+  const P=B.filter(b=>b.km!=null),ox=b=>b.f!=null?b.f:b.i;let cv=0;const mx=P.reduce((a,b)=>a+ox(b),0)/(P.length||1),mk=P.reduce((a,b)=>a+b.km,0)/(P.length||1);P.forEach(b=>cv+=(ox(b)-mx)*(b.km-mk));
+  const sg=cv<0?-1:1;
+  if(B.some(b=>b.f!=null))B.sort((a,b)=>(a.f??1e9)-(b.f??1e9)||(a.ti??0)-(b.ti??0)||sg*((a.km??0)-(b.km??0)));
+  else{B.sort((a,b)=>sg*(a.km-b.km));let f=0,endM=-1e9;B.forEach(b=>{const a1=sg*b.km*1000-(sg<0?b.len:0);if(a1-endM>400)f++;b.f=f;b.fn=b.fn||('묶음 '+f);endM=Math.max(endM,a1+b.len)})}  // 폴더 없으면 400m 규칙
+  B.forEach(b=>{if(!b.fn)b.fn='폴더 '+b.f});
+  B.sign=sg;B.warn=W;B.route=(B.find(b=>b.route)||{}).route||'';
   return B;
 }
 let COORDS=null;
@@ -635,17 +667,23 @@ function mkLine(pts){const C=[0];for(let i=1;i<pts.length;i++)C.push(C[i-1]+hav(
   return {pts,C,snap:snapL,at,len:C[C.length-1]}}
 async function buildRoute(B,srcName,log){
   // 2) 노선·방향
-  const idx=await coordsIndex();const hits=[];B.forEach(b=>{const r=idx[b.name];if(r)hits.push({b,r:r[0]})});
+  const sg=B.sign||1;(B.warn||[]).forEach(w=>log('⚠ '+w));
+  const idx=await coordsIndex();const hits=[];B.forEach(b=>{const r=idx[b.name];if(r){if(!b.len&&r[0][5])b.len=+r[0][5];b.cp=[r[0][3],r[0][4]];hits.push({b,r:r[0]})}});
+  const nol=B.filter(b=>!b.len);if(nol.length)log('⚠ 교장을 모르는 교량 '+nol.length+'개: '+nol.slice(0,5).map(b=>b.name).join(', ')+' → 30m로 가정');nol.forEach(b=>b.len=30);
   if(hits.length<2)throw new Error('좌표 자료(getBrdgListAll)에서 교량명을 거의 찾지 못했습니다. 교량명 표기(예: 청북IC교(제천))를 확인하세요.');
   const cnt={};hits.forEach(h=>{cnt[h.r[1]]=(cnt[h.r[1]]||0)+1});const road=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
   const pts0=hits.filter(h=>h.r[1]===road);
+  const miss=B.filter(b=>!idx[b.name]&&!b.st);if(miss.length)log('⚠ 좌표 자료에 없는 교량 '+miss.length+'개: '+miss.slice(0,5).map(b=>b.name).join(', ')+(miss.length>5?' …':''));
   const dl={};B.forEach(b=>{const m=b.name.match(/\(([^()\d]+)\d*\)$/);if(m)dl[m[1]]=(dl[m[1]]||0)+1});const dname=Object.keys(dl).sort((a,b)=>dl[b]-dl[a])[0]||'';
-  const route=road.replace('고속국도','선').replace('선지선','지선'),dn=dname?dname+'방향':'방향',osmName=road.replace('고속국도','고속도로');
-  log('노선: '+route+' '+dn+' (좌표 자료에서 교량 '+pts0.length+'/'+B.length+'개 확인)');
+  const route=B.route||road.replace('고속국도','선').replace('선지선','지선'),dn=dname?dname+'방향':'방향',osmName=road.replace('고속국도','고속도로');
+  log('노선: '+route+' '+dn+' (좌표 자료에서 교량 '+pts0.length+'/'+B.length+'개 확인 · 이정 '+(sg>0?'커지는':'작아지는')+' 방향)');
   // 3) OSM 도로
   const la=pts0.map(h=>h.r[3]),lo=pts0.map(h=>h.r[4]),pad=.06;const bb=[Math.min(...la)-pad,Math.min(...lo)-pad,Math.max(...la)+pad,Math.max(...lo)+pad].map(x=>x.toFixed(4)).join(',');
   log('OpenStreetMap에서 '+osmName+' 도로 모양을 받는 중…');
-  let J=await overpass('[out:json][timeout:120];way["highway"="motorway"]["name"="'+osmName+'"]('+bb+')->.w;.w out tags geom;node(w.w)["highway"="motorway_junction"];out;',log);
+  // 도로 이름 후보: 좌표 자료의 고속국도명 + 파일 "노선" 열(예: 서산영덕선(당진대전선) → 서산영덕고속도로, 당진대전고속도로)
+  const nmC=[osmName];String(B.route||'').split(/[()]/).map(s=>s.trim()).filter(Boolean).forEach(s=>{const n=s.replace(/선$/,'')+'고속도로';if(!nmC.includes(n))nmC.push(n)});
+  const nmRe=nmC.map(n=>n.replace(/[^가-힣A-Za-z0-9]/g,'')).join('|');
+  let J=await overpass('[out:json][timeout:120];way["highway"="motorway"]["name"~"^('+nmRe+')$"]('+bb+')->.w;.w out tags geom;node(w.w)["highway"="motorway_junction"];out;',log);
   let W=J.elements.filter(e=>e.type==='way'&&e.geometry);
   if(W.length<5){log('이름으로 찾은 도로가 적어 주변 고속도로 전체로 다시 찾는 중…');J=await overpass('[out:json][timeout:120];way["highway"="motorway"]('+bb+')->.w;.w out tags geom;node(w.w)["highway"="motorway_junction"];out;',log);W=J.elements.filter(e=>e.type==='way'&&e.geometry)}
   const JN=J.elements.filter(e=>e.type==='node');
@@ -654,10 +692,10 @@ async function buildRoute(B,srcName,log){
   const chain=w0=>{let w=w0,used=new Set(),pts=[],segs=[];while(w&&!used.has(w.id)){used.add(w.id);const g=w.geometry.map(x=>[x.lat,x.lon]);const i0=pts.length?pts.length-1:0;pts=pts.length?pts.concat(g.slice(1)):g;segs.push({w,i0,i1:pts.length-1});
     const nx=(byStart[key(w.geometry[w.geometry.length-1])]||[]).filter(x=>!used.has(x.id));
     if(nx.length>1){const a=g[g.length-2],b=g[g.length-1],h0=Math.atan2(b[1]-a[1],b[0]-a[0]);const fa=x=>{const c=[x.geometry[1].lat,x.geometry[1].lon];let d=Math.abs(Math.atan2(c[1]-b[1],c[0]-b[0])-h0);return d>Math.PI?2*Math.PI-d:d};nx.sort((p,q)=>fa(p)-fa(q))}w=nx[0]}return {pts,segs}};
-  // 교량 좌표를 가장 잘 덮고, 이정이 커지는 방향으로 진행하는 차로 선택
+  // 교량 좌표를 가장 잘 덮고, 진행방향(이정 증감 sg)과 같은 쪽으로 진행하는 차로 선택
   let best=null;for(const w0 of W.filter(w=>!ends.has(key(w.geometry[0])))){const c=chain(w0);if(c.pts.length<3)continue;const M=mkLine(c.pts);
-    const pr=pts0.map(h=>({km:h.b.km,p:M.snap([h.r[3],h.r[4]])})),near=pr.filter(x=>x.p.d<1500);if(near.length<2)continue;
-    let inc=0,tot=0;for(let i=0;i<near.length;i++)for(let j=i+1;j<near.length;j++){if(near[i].km===near[j].km)continue;tot++;if((near[j].p.s-near[i].p.s)*(near[j].km-near[i].km)>0)inc++}
+    const pr=pts0.filter(h=>h.b.km!=null).map(h=>({km:h.b.km,p:M.snap([h.r[3],h.r[4]])})),near=pr.filter(x=>x.p.d<1500);if(near.length<2)continue;
+    let inc=0,tot=0;for(let i=0;i<near.length;i++)for(let j=i+1;j<near.length;j++){if(near[i].km===near[j].km)continue;tot++;if(sg*(near[j].p.s-near[i].p.s)*(near[j].km-near[i].km)>0)inc++}
     const sc=near.length+(tot?inc/tot:0);if(tot&&inc/tot>.7&&(!best||sc>best.sc))best={sc,c,M,cover:near.length}}
   if(!best)throw new Error('OSM에서 이 방향 차로를 찾지 못했습니다.');
   const {c,M}=best;log('노선 '+(M.len/1000).toFixed(1)+' km 생성 (교량 좌표 '+best.cover+'개가 1.5km 안)');
@@ -666,17 +704,33 @@ async function buildRoute(B,srcName,log){
     if(l&&s0-l.s1<3){l.s1=s1;if(nm&&!l.names.includes(nm))l.names.push(nm)}else BR.push({s0,s1,names:nm?[nm]:[]})}
   const base=n=>n.replace(/\([^()]*\)$/,'').trim();
   const res=B.map(b=>{const bn=base(b.name);const byName=BR.filter(x=>bn.length>1&&x.names.some(n=>n.replace(/\s/g,'').startsWith(bn)||n.includes(bn)));const m=byName.map(x=>({x,dl:Math.abs((x.s1-x.s0)-b.len)})).sort((p,q)=>p.dl-q.dl)[0];return {...b,osm:m&&m.dl<=Math.max(30,b.len*.4)?[m.x.s0,m.x.s1]:null}});
-  const mkK=anc=>m=>{if(m<=anc[0][0])return anc[0][1]+(m-anc[0][0]);if(m>=anc[anc.length-1][0])return anc[anc.length-1][1]+(m-anc[anc.length-1][0]);for(let i=1;i<anc.length;i++)if(anc[i][0]>=m){const t=(m-anc[i-1][0])/((anc[i][0]-anc[i-1][0])||1);return anc[i-1][1]+t*(anc[i][1]-anc[i-1][1])}};
-  let anc=res.filter(r=>r.osm).map(r=>[r.km*1000,r.osm[0]]).sort((a,b)=>a[0]-b[0]),win=80;
-  if(anc.length<2){const offs=pts0.map(h=>M.snap([h.r[3],h.r[4]]).s-h.b.km*1000).sort((a,b)=>a-b);const o=offs[Math.floor(offs.length/2)];anc=[[0,o],[1e6,1e6+o]];win=500;log('OSM 교량명 일치가 적어 좌표 자료로 이정을 맞춤')}
-  const place=(f,w)=>res.map(r=>{let s0,s1,src;const p=f(r.km*1000);if(r.osm){[s0,s1]=r.osm;src=2}else{const q=BR.filter(x=>Math.abs(x.s0-p)<=w).map(x=>({x,dl:Math.abs((x.s1-x.s0)-r.len),ds:Math.abs(x.s0-p)})).filter(o=>o.dl<=Math.max(30,r.len*.4)).sort((a,b)=>a.ds-b.ds)[0];if(q){s0=q.x.s0;s1=q.x.s1;src=1}else{s0=p;s1=p+r.len;src=0}}return {...r,s0,s1,src,dP:s0-p}});
-  const o1=place(mkK(anc),win);const anc2=o1.filter(x=>x.src===2||(x.src===1&&Math.abs(x.dP)<=40)).map(x=>[x.km*1000,x.s0]).sort((a,b)=>a[0]-b[0]);
-  const out=anc2.length>=2?place(mkK(anc2),80):o1;
+  // 이정(m) → 노선 위치(s). K = 진행방향으로 교량에 들어가는 점의 이정(이정이 작아지는 방향이면 A1+교장)
+  const K=r=>r.km*1000+(sg<0?r.len:0);
+  const mkK=anc=>m=>{if(m<=anc[0][0])return anc[0][1]+sg*(m-anc[0][0]);if(m>=anc[anc.length-1][0])return anc[anc.length-1][1]+sg*(m-anc[anc.length-1][0]);for(let i=1;i<anc.length;i++)if(anc[i][0]>=m){const t=(m-anc[i-1][0])/((anc[i][0]-anc[i-1][0])||1);return anc[i-1][1]+t*(anc[i][1]-anc[i-1][1])}};
+  // 기준점 정리: 이정이 잘못 적힌 교량(주변과 300m 넘게 어긋남)은 기준에서 뺌
+  const tidy=A=>{A=A.sort((a,b)=>a[0]-b[0]);if(A.length<4)return A;const o=A.map(a=>a[1]-sg*a[0]);
+    return A.filter((a,i)=>{const nb=o.slice(Math.max(0,i-3),i).concat(o.slice(i+1,i+4)).sort((x,y)=>x-y);const md=nb[Math.floor(nb.length/2)];return Math.abs(o[i]-md)<=300})};
+  let anc=tidy(res.filter(r=>r.osm&&r.km!=null).map(r=>[K(r),r.osm[0]])),win=80;
+  if(anc.length<2){const offs=pts0.filter(h=>h.b.km!=null).map(h=>M.snap([h.r[3],h.r[4]]).s-sg*K(h.b)).sort((a,b)=>a-b);const o=offs[Math.floor(offs.length/2)];anc=[[0,o],[1e6,o+sg*1e6]];win=500;log('OSM 교량명 일치가 적어 좌표 자료로 이정을 맞춤')}
+  const place=(f,w)=>res.map(r=>{let s0,s1,src,p=null;
+    if(r.osm){[s0,s1]=r.osm;src=2}
+    else if(r.st&&M.snap(r.st).d<150){s0=M.snap(r.st).s;s1=r.en&&M.snap(r.en).d<150?M.snap(r.en).s:s0+r.len;if(s1<s0)[s0,s1]=[s1,s0];src=1}   // 파일의 시점·종점 좌표
+    else if(r.km==null){const c=r.cp?M.snap(r.cp):null;if(c&&c.d<1500){s0=c.s-r.len/2;s1=s0+r.len;src=0}else return {...r,lost:1}}   // 이정 없음 → 좌표 자료 위치
+    else{p=f(K(r));const q=BR.filter(x=>Math.abs(x.s0-p)<=w).map(x=>({x,dl:Math.abs((x.s1-x.s0)-r.len),ds:Math.abs(x.s0-p)})).filter(o=>o.dl<=Math.max(30,r.len*.4)).sort((a,b)=>a.ds-b.ds)[0];if(q){s0=q.x.s0;s1=q.x.s1;src=1}else{s0=p;s1=p+r.len;src=0}}
+    return {...r,s0,s1,src,dP:p==null?999:s0-p}});
+  const o1=place(mkK(anc),win);let anc2=o1.filter(x=>x.km!=null&&!x.lost&&(x.src===2||(x.src===1&&Math.abs(x.dP)<=40))).map(x=>[K(x),x.s0]);anc2=tidy(anc2);
+  let out=anc2.length>=2?place(mkK(anc2),80):o1;
+  const lost=out.filter(x=>x.lost);if(lost.length)log('⚠ 위치를 정하지 못해 뺀 교량 '+lost.length+'개: '+lost.map(x=>x.name).join(', '));
+  out=out.filter(x=>!x.lost);
+  // 이정이 없던 교량: 노선 위치에서 이정 역산
+  const inv=(anc2.length>=2?anc2:anc).map(a=>[a[1],a[0]]).sort((a,b)=>a[0]-b[0]);
+  const s2m=s=>{const a=inv;if(a.length<2)return null;let i=1;while(i<a.length-1&&a[i][0]<s)i++;const t=(s-a[i-1][0])/((a[i][0]-a[i-1][0])||1);return a[i-1][1]+t*(a[i][1]-a[i-1][1])};
+  out.forEach(x=>{if(x.km==null){const m=s2m(x.s0);x.km=m==null?0:+((m-(sg<0?x.len:0))/1000).toFixed(2);x.kmEst=1}});
   // IC·JC
   const ic={};JN.forEach(n=>{const sp=M.snap([n.lat,n.lon]);const nm=((n.tags&&n.tags.name)||'').replace(/\s/g,'');if(sp.d<80&&nm&&!/휴게소|졸음쉼터/.test(nm)&&(!ic[nm]||ic[nm].d>sp.d))ic[nm]={n:nm.replace('분기점','JCT').replace('나들목','IC'),lat:+n.lat.toFixed(6),lng:+n.lon.toFixed(6),d:sp.d,s:sp.s}});
   const thin=[M.pts[0]];let ls=0;for(let i=1;i<M.pts.length-1;i++)if(M.C[i]-ls>=25){thin.push(M.pts[i]);ls=M.C[i]}thin.push(M.pts[M.pts.length-1]);
   const r6=p=>[+(+p[0]).toFixed(6),+(+p[1]).toFixed(6)];
-  const bridges=out.map((x,i)=>({no:i+1,sn:i+1,f:x.f,fn:x.fn,name:x.name,km:x.km,len:x.len,jt:x.jt,ic:x.ic,jc:x.jc,sup:x.sup,st:r6(M.at(x.s0)),en:r6(M.at(x.s1)),ss:x.src}));
+  const bridges=out.sort((a,b)=>a.f-b.f||a.s0-b.s0).map((x,i)=>({no:i+1,sn:i+1,f:x.f,fn:x.fn,name:x.name,km:x.km,len:x.len,jt:x.jt,ic:x.ic,jc:x.jc,sup:x.sup,st:r6(M.at(x.s0)),en:r6(M.at(x.s1)),ss:x.src}));
   const n2=out.filter(x=>x.src===2).length,n1=out.filter(x=>x.src===1).length;
   log('교량 '+out.length+'개 배치: OSM 교량명 '+n2+' · OSM 구간(이정 근처) '+n1+' · 이정 계산 '+(out.length-n1-n2)+' · IC/JC '+Object.keys(ic).length+'곳');
   return {id:'u_'+osmName+'_'+dname,route,dn,src:srcName,created:new Date().toISOString().slice(0,10),line:thin.map(r6),ics:Object.values(ic).sort((a,b)=>a.s-b.s).map(c=>({n:c.n,km:+(c.s/1000).toFixed(2),lat:c.lat,lng:c.lng})),bridges};
@@ -694,7 +748,7 @@ async function deleteFromSite(id,log){await gas({op:'delete',id});removeRoute(id
 function addUI(){
   const saved=(USER.routes||[]),drafts=JSON.parse(lsGet('draftRoutes')||'[]');
   $('body').innerHTML='<div class="box addb">'+
-   '<h3>1. 조사 순서 파일 첨부</h3><p class="hint">CSV 또는 엑셀(xlsx). 00_폴더목록과 같은 열: 폴더번호·폴더명·교량명·이정(km,A1)·교장(m)·신축이음장치·IC명·JC명·상부구조형식.</p>'+
+   '<h3>1. 조사 순서 파일 첨부</h3><p class="hint">CSV 또는 엑셀(xlsx). 조사 순서 파일 열: 조사명·구조물명·노선·방향·이정·시점/종점 위도·경도 (교장·신축이음장치 열이 있으면 더 정확). 00_폴더목록 형식도 됩니다.</p>'+
    '<input type="file" id="af" accept=".csv,.xlsx,.xls"><button class="ab" id="ago">노선 만들기</button><pre id="alog"></pre><div id="ares"></div>'+
    '<h3>2. 사이트에 저장된 노선</h3>'+(saved.length?saved.map(R=>'<div class="arow"><span>'+esc(R.route+' · '+R.dn)+' <small>교량 '+R.bridges.length+'개 · '+esc(R.created||'')+'</small></span><button class="ab2" data-del="'+esc(R.id)+'">삭제</button></div>').join(''):'<p class="hint">아직 없습니다.</p>')+
    (drafts.length?'<h3>이 기기에만 있는 노선</h3>'+drafts.map(R=>'<div class="arow"><span>'+esc(R.route+' · '+R.dn)+'</span><button class="ab" data-up="'+esc(R.id)+'">사이트에 저장</button><button class="ab2" data-dd="'+esc(R.id)+'">지우기</button></div>').join(''):'')+
