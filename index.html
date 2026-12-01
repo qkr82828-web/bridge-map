@@ -469,11 +469,24 @@ $('dirSel').addEventListener('change',()=>{hist=[];if(last)setTimeout(()=>{panel
    2) 노선·방향: coords.json(공공데이터 교량 목록, 고속국도)에서 교량명으로 노선 찾기, 방향은 교량명 괄호(예: (제천))
    3) 도로 모양·IC: OpenStreetMap(Overpass)에서 해당 고속도로 → 교량 이정이 커지는 쪽 차로를 이어 노선 생성
    4) 교량 시작점: OSM 교량명 일치 → 이정 근처 OSM 교량 구간 → 이정(A1) 계산 (평택제천선과 같은 방법)
-   5) 사이트에 저장: routes.json 을 GitHub 저장소에 올림(이 기기에 저장한 토큰 필요). 1~2분 뒤 모든 기기에 반영 */
-const REPO={owner:'qkr82828-web',repo:'bridge-map',path:'routes.json',branch:'main'};
+   5) 사이트에 저장: 구글 Apps Script 서버(GAS_URL)에 저장 → 누구나 토큰·비밀번호 없이 저장, 바로 모든 기기에 반영 */
+const GAS_URL='https://script.google.com/macros/s/AKfycbxTC3M044XkwsMPth1aXf8qgdnW_UAu2yiq5qcHbB0U262rxNzUIBEH3QJMUsrtAf27/exec';   // Apps Script 웹 앱 주소(…/exec)
 let USER={routes:[]},LAST=null;
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+lsSet('ghTok',null);   // 예전 GitHub 토큰 방식은 쓰지 않음 → 기기에 남은 토큰 삭제
+// 누구나 저장할 수 있으므로, 받은 노선의 글자에서 HTML 특수문자를 제거하고 형식을 확인
+const clnS=s=>String(s==null?'':s).replace(/[<>"'&\\`]/g,'').slice(0,200);
+function cleanRoute(R){
+  if(!R||typeof R.id!=='string'||!/^u_[^"'<>\\&]{1,80}$/.test(R.id)||!Array.isArray(R.line)||!Array.isArray(R.bridges)||!Array.isArray(R.ics))return null;
+  const num=v=>{v=+v;return isFinite(v)?v:0},pt=p=>Array.isArray(p)?[num(p[0]),num(p[1])]:null,nv=v=>typeof v==='number'?num(v):clnS(v);
+  return {id:R.id,route:clnS(R.route),dn:clnS(R.dn),src:clnS(R.src),created:clnS(R.created),draft:R.draft?1:0,
+    line:R.line.map(pt).filter(Boolean),
+    ics:R.ics.map(c=>({n:clnS(c.n),km:num(c.km),lat:num(c.lat),lng:num(c.lng)})),
+    bridges:R.bridges.map(b=>({no:num(b.no),km:num(b.km),name:clnS(b.name),jt:clnS(b.jt),len:num(b.len),sup:clnS(b.sup),ic:clnS(b.ic),jc:clnS(b.jc),
+      st:pt(b.st)||[0,0],en:pt(b.en),ss:num(b.ss),sn:nv(b.sn),f:nv(b.f),fn:nv(b.fn),gapx:b.gapx==null?b.gapx:num(b.gapx)}))};
+}
 function addRoute(R){
+  R=cleanRoute(R);if(!R)return;
   const id=R.id;[grps,bss,cums,icss].forEach(o=>{delete o[id]});
   D[id]=R.bridges.map(b=>({no:b.no,km:b.km,name:b.name,div:R.dn,sec:'',jt:b.jt,type:'본선교량',len:b.len,sup:b.sup,grade:'',fr:b.ic,to:b.jc,lat:b.st[0],lng:b.st[1],
     acc:b.ss===2?'OSM 교량명 일치':b.ss===1?'OSM 교량 구간(이정 근접)':'이정(A1) 계산',sv:true,pk:b.km,pts:'',sn:b.sn,f:b.f,fn:b.fn,gapx:b.gapx,st:b.st,en:b.en,ss:b.ss>0?1:0}));
@@ -486,7 +499,7 @@ function addRoute(R){
 function removeRoute(id){delete D[id];delete lines[id];delete ICS[id];delete RT[id];const op=$('dirSel').querySelector('option[value="'+id+'"]');if(op){const og=op.parentNode;op.remove();if(og.tagName==='OPTGROUP'&&!og.children.length)og.remove()}
   if(dir===id){dir='대전';setTitle();draw()}}
 async function loadUserRoutes(){
-  try{const r=await fetch('routes.json?t='+Date.now(),{cache:'no-store'});if(r.ok){USER=await r.json();(USER.routes||[]).forEach(addRoute)}}catch(e){}
+  try{const r=await fetch(GAS_URL?GAS_URL+'?t='+Date.now():'routes.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();USER={routes:(j.routes||[]).filter(x=>cleanRoute(x))};USER.routes.forEach(addRoute)}}catch(e){}
   try{JSON.parse(lsGet('draftRoutes')||'[]').forEach(R=>{if(!(USER.routes||[]).some(x=>x.id===R.id)){R.draft=1;addRoute(R)}})}catch(e){}
 }
 const loadScript=u=>new Promise((ok,no)=>{if(document.querySelector('script[src="'+u+'"]'))return ok();const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('엑셀 읽기 라이브러리를 불러오지 못했습니다(인터넷 확인)'));document.head.appendChild(s)});
@@ -567,31 +580,24 @@ async function buildRoute(B,srcName,log){
   log('교량 '+out.length+'개 배치: OSM 교량명 '+n2+' · OSM 구간(이정 근처) '+n1+' · 이정 계산 '+(out.length-n1-n2)+' · IC/JC '+Object.keys(ic).length+'곳');
   return {id:'u_'+osmName+'_'+dname,route,dn,src:srcName,created:new Date().toISOString().slice(0,10),line:thin.map(r6),ics:Object.values(ic).sort((a,b)=>a.s-b.s).map(c=>({n:c.n,km:+(c.s/1000).toFixed(2),lat:c.lat,lng:c.lng})),bridges};
 }
-// GitHub 저장(routes.json)
-async function gh(){const tok=lsGet('ghTok');if(!tok)throw new Error('이 기기에 GitHub 토큰이 없습니다. 아래 "사이트 저장 권한"에서 먼저 등록하세요.');
-  const api='https://api.github.com/repos/'+REPO.owner+'/'+REPO.repo+'/contents/'+REPO.path,h={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
-  let sha=null,cur={routes:[]};const g=await fetch(api+'?ref='+REPO.branch+'&t='+Date.now(),{headers:h,cache:'no-store'});
-  if(g.ok){const j=await g.json();sha=j.sha;if(j.content)cur=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,'')),c=>c.charCodeAt(0))));else{const raw=await fetch(j.download_url+'?t='+Date.now());cur=await raw.json()}}
-  else if(g.status===401||g.status===403)throw new Error('토큰 권한이 없습니다(만료·권한 확인).');else if(g.status!==404)throw new Error('GitHub 읽기 실패 '+g.status);
-  const put=async(next,msg)=>{const b=new TextEncoder().encode(JSON.stringify(next));let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));
-    const p=await fetch(api,{method:'PUT',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify({message:msg,content:btoa(s),branch:REPO.branch,...(sha?{sha}:{})})});
-    if(!p.ok)throw new Error('GitHub 저장 실패 '+p.status+' '+(await p.text()).slice(0,150))};
-  return {cur,put}}
+// 구글 Apps Script 서버에 저장 (text/plain 으로 보내 CORS 사전요청 없이 동작)
+async function gas(body){if(!GAS_URL)throw new Error('저장 서버가 아직 연결되지 않았습니다.');
+  let r;try{r=await fetch(GAS_URL,{method:'POST',body:JSON.stringify(body)})}catch(e){throw new Error('저장 서버에 연결하지 못했습니다(인터넷 확인).')}
+  let j;try{j=await r.json()}catch(e){throw new Error('저장 서버 응답 오류 '+r.status)}
+  if(!j.ok)throw new Error(j.error||'저장 실패');USER={routes:(j.routes||[]).filter(x=>cleanRoute(x))};return j}
 function saveDraft(R){const dr=JSON.parse(lsGet('draftRoutes')||'[]').filter(x=>x.id!==R.id);dr.push(R);try{lsSet('draftRoutes',JSON.stringify(dr))}catch(e){}}
 function dropDraft(id){lsSet('draftRoutes',JSON.stringify(JSON.parse(lsGet('draftRoutes')||'[]').filter(x=>x.id!==id)))}
-async function saveToSite(R,log){const {cur,put}=await gh();const rr={...R};delete rr.draft;cur.routes=(cur.routes||[]).filter(x=>x.id!==R.id).concat([rr]);
-  await put(cur,'노선 추가/갱신: '+R.route+' '+R.dn);USER=cur;dropDraft(R.id);R.draft=0;addRoute(R);log('사이트에 저장했습니다. 1~2분 뒤 다른 기기에서도 보입니다.')}
-async function deleteFromSite(id,log){const {cur,put}=await gh();const R=(cur.routes||[]).find(x=>x.id===id);cur.routes=(cur.routes||[]).filter(x=>x.id!==id);
-  await put(cur,'노선 삭제: '+(R?R.route+' '+R.dn:id));USER=cur;removeRoute(id);log('사이트에서 삭제했습니다.')}
+async function saveToSite(R,log){const rr={...R};delete rr.draft;await gas({op:'save',route:rr});
+  dropDraft(R.id);R.draft=0;addRoute(R);log('사이트에 저장했습니다. 다른 기기에서는 새로고침하면 보입니다.')}
+async function deleteFromSite(id,log){await gas({op:'delete',id});removeRoute(id);log('사이트에서 삭제했습니다.')}
 function addUI(){
-  const tok=!!lsGet('ghTok'),saved=(USER.routes||[]),drafts=JSON.parse(lsGet('draftRoutes')||'[]');
+  const saved=(USER.routes||[]),drafts=JSON.parse(lsGet('draftRoutes')||'[]');
   $('body').innerHTML='<div class="box addb">'+
    '<h3>1. 조사 순서 파일 첨부</h3><p class="hint">CSV 또는 엑셀(xlsx). 00_폴더목록과 같은 열: 폴더번호·폴더명·교량명·이정(km,A1)·교장(m)·신축이음장치·IC명·JC명·상부구조형식.</p>'+
    '<input type="file" id="af" accept=".csv,.xlsx,.xls"><button class="ab" id="ago">노선 만들기</button><pre id="alog"></pre><div id="ares"></div>'+
    '<h3>2. 사이트에 저장된 노선</h3>'+(saved.length?saved.map(R=>'<div class="arow"><span>'+esc(R.route+' · '+R.dn)+' <small>교량 '+R.bridges.length+'개 · '+esc(R.created||'')+'</small></span><button class="ab2" data-del="'+esc(R.id)+'">삭제</button></div>').join(''):'<p class="hint">아직 없습니다.</p>')+
    (drafts.length?'<h3>이 기기에만 있는 노선</h3>'+drafts.map(R=>'<div class="arow"><span>'+esc(R.route+' · '+R.dn)+'</span><button class="ab" data-up="'+esc(R.id)+'">사이트에 저장</button><button class="ab2" data-dd="'+esc(R.id)+'">지우기</button></div>').join(''):'')+
-   '<h3>3. 사이트 저장 권한 (GitHub 토큰)</h3><p class="hint">'+(tok?'✔ 이 기기에 토큰이 등록되어 있습니다.':'이 기기에서 "사이트에 저장"을 하려면 bridge-map 저장소 쓰기 권한 토큰을 한 번 등록하세요. 토큰은 이 기기 브라우저에만 저장됩니다.')+'</p>'+
-   '<input type="password" id="atok" placeholder="github_pat_… 붙여넣기" autocomplete="off"><button class="ab" id="atks">등록·확인</button>'+(tok?'<button class="ab2" id="atkd">이 기기에서 토큰 지우기</button>':'')+'</div>';
+   '<p class="hint">'+(GAS_URL?'"사이트에 저장"하면 이 사이트를 여는 모든 사람에게 바로 보입니다(새로고침). 지운 노선도 최근 10개는 관리자가 되살릴 수 있습니다.':'⚠ 저장 서버가 아직 연결되지 않아, 만든 노선은 이 기기에서만 볼 수 있습니다.')+'</p></div>';
   const log=m=>{$('alog').textContent+=m+'\n';$('alog').scrollTop=1e9};
   $('ago').onclick=async()=>{const f=$('af').files[0];if(!f){log('파일을 먼저 고르세요.');return}$('ago').disabled=true;$('alog').textContent='';$('ares').innerHTML='';
     try{log('파일 읽는 중: '+f.name);const B=tableToBridges(await readTable(f));log('교량 '+B.length+'개 · 폴더 '+new Set(B.map(b=>b.f)).size+'개');
@@ -603,17 +609,12 @@ function addUI(){
   $('body').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('사이트에서 이 노선을 삭제할까요? 모든 기기에서 사라집니다.'))return;const lg=m=>alert(m);try{await deleteFromSite(b.dataset.del,lg);addUI()}catch(e){alert(e.message)}});
   $('body').querySelectorAll('[data-up]').forEach(b=>b.onclick=async()=>{const R=JSON.parse(lsGet('draftRoutes')||'[]').find(x=>x.id===b.dataset.up);try{await saveToSite(R,m=>alert(m));addUI()}catch(e){alert(e.message)}});
   $('body').querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>{dropDraft(b.dataset.dd);if(!(USER.routes||[]).some(x=>x.id===b.dataset.dd))removeRoute(b.dataset.dd);addUI()});
-  $('atks').onclick=async()=>{const v=$('atok').value.trim();if(!v){alert('토큰을 붙여넣으세요.');return}
-    try{const r=await fetch('https://api.github.com/repos/'+REPO.owner+'/'+REPO.repo,{headers:{Authorization:'Bearer '+v,Accept:'application/vnd.github+json'}});const j=await r.json();
-      if(!r.ok)throw new Error('토큰 확인 실패('+r.status+')');if(!(j.permissions&&j.permissions.push))throw new Error('이 토큰에는 저장소 쓰기 권한이 없습니다.');
-      lsSet('ghTok',v);alert('등록했습니다. 이 기기에서 "사이트에 저장"을 쓸 수 있습니다.');addUI()}catch(e){alert(e.message)}};
-  if($('atkd'))$('atkd').onclick=()=>{lsSet('ghTok',null);addUI()};
 }
 
 // 마지막으로 고른 노선·방향으로 시작 (사이트·이 기기 노선을 불러온 뒤 다시 확인)
 try{const sd=localStorage.getItem('dir');if(sd&&D[sd])dir=sd}catch(e){}
 setTitle();draw();
-if(TEST)window.__rb={readTable,tableToBridges,buildRoute,addRoute};
+if(TEST)window.__rb={readTable,tableToBridges,buildRoute,addRoute,saveToSite,deleteFromSite,loadUserRoutes,addUI,PJ,USER:()=>USER};
 loadUserRoutes().then(()=>{const sd=lsGet('dir');if(sd&&D[sd]&&sd!==dir){dir=sd;setTitle();draw()}});
 }
 </script></body></html>
