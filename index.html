@@ -60,6 +60,29 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 #gp .nx.near .dist{color:#c0392b}
 .kk{display:block;width:100%;margin-top:7px;padding:9px 8px;border:0;border-radius:6px;background:#fee500;color:#191919;font:700 13px/1.3 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;cursor:pointer;text-align:center}
 .kk:active{background:#f5d800}
+/* 알림 설정 */
+#cfgw{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;padding:16px}
+#cfgw.on{display:flex}
+#cfg{background:#fff;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.35);width:100%;max-width:360px;max-height:90vh;overflow:auto;padding:14px 16px;font:14px/1.4 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#222;box-sizing:border-box}
+#cfg h2{margin:0 0 10px;font-size:17px;color:#1f4e79;display:flex;justify-content:space-between;align-items:center}
+#cfg h2 button{border:0;background:#eee;border-radius:6px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+#cfg .row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #eee;gap:10px}
+#cfg .row small{display:block;color:#777;font-size:11.5px}
+#cfg .sub{padding:9px 0;border-bottom:1px solid #eee}
+#cfg .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#cfg .chips label{display:inline-flex;align-items:center;gap:4px;border:1.5px solid #c9d6e3;border-radius:16px;padding:5px 10px;font-size:13px;cursor:pointer;user-select:none}
+#cfg .chips input{margin:0}
+#cfg .chips label:has(input:checked){border-color:#1f4e79;background:#e8f0f8;color:#1f4e79;font-weight:700}
+#cfg .tg{position:relative;width:46px;height:26px;flex:none}
+#cfg .tg input{opacity:0;width:0;height:0}
+#cfg .tg span{position:absolute;inset:0;background:#ccc;border-radius:13px;transition:.2s;cursor:pointer}
+#cfg .tg span:before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+#cfg .tg input:checked+span{background:#1f4e79}
+#cfg .tg input:checked+span:before{transform:translateX(20px)}
+#cfg .dis{opacity:.4;pointer-events:none}
+#cfg .note{font-size:11.5px;color:#8a3b00;background:#fff4e5;border-radius:6px;padding:6px 8px;margin-top:10px}
+#cfg .ab{margin-top:10px}
+#atoast{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1100;background:#c0392b;color:#fff;font:700 15px/1.3 sans-serif;padding:9px 16px;border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,.35);display:none;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
 /* 노선·방향 선택 드롭다운 */
 .dsel{display:block;width:100%;margin:0 0 8px;padding:9px 38px 9px 14px;border:2px solid #5aa0e0;border-radius:22px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23333' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;font:600 14px/1.3 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1c1c1c;-webkit-appearance:none;appearance:none;cursor:pointer}
 .dsel:focus{outline:none;box-shadow:0 0 0 3px rgba(90,160,224,.25)}
@@ -337,14 +360,64 @@ function openKakao(S,S0,pts,PE,f){
   }else window.open(web,'_blank');
 };
 
-// 지도 버튼: 📍 GPS 켜기/끄기 · ◎ 내 위치 따라가기 · ⤢ 지도 크게(휴대폰)
-let bG,bF,bB;
+/* ===== 교량 접근 알림 설정 (진동·소리·거리) — 이 기기에 저장, 앱이면 백그라운드 알림에도 적용 ===== */
+const PATS={s:[250],n:[400,200,400],l:[600,200,600,200,600]},STEP_OPTS=[2000,1000,500,300,100];
+const CFG_DEF={on:true,vib:true,snd:true,pat:'n',d:[1000,300]};
+let CFG=(()=>{try{const c=JSON.parse(localStorage.getItem('alertCfg')||'null');if(c&&typeof c==='object'){const d=(Array.isArray(c.d)?c.d:CFG_DEF.d).map(Number).filter(x=>STEP_OPTS.includes(x));return {on:c.on!==false,vib:c.vib!==false,snd:c.snd!==false,pat:PATS[c.pat]?c.pat:'n',d}}}catch(e){}return {...CFG_DEF,d:[...CFG_DEF.d]}})();
+const appHas=f=>!!(window.BridgeApp&&typeof BridgeApp[f]==='function');
+function cfgPush(){if(appHas('setPrefs'))try{BridgeApp.setPrefs(JSON.stringify(CFG))}catch(e){}}
+function cfgSave(){try{localStorage.setItem('alertCfg',JSON.stringify(CFG))}catch(e){}cfgPush();buzzed={}}
+cfgPush();
+const stepTxt=m=>m>=1000?(m/1000)+'km':m+'m';
+let actx=null;
+function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();
+  [0,.22].forEach(t=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=t?1320:880;o.connect(g);g.connect(actx.destination);
+    const s=actx.currentTime+t;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.35,s+.02);g.gain.linearRampToValueAtTime(0,s+.18);o.start(s);o.stop(s+.2)})}catch(e){}}
+// 화면을 보고 있을 때의 알림(앱이면 앱의 진동·알림음, 브라우저면 웹 진동·삐 소리)
+function buzz(text,test){
+  if(!CFG.on&&!test)return;
+  if(text){const t=$('atoast');t.textContent=text;t.style.display='block';clearTimeout(buzz.tm);buzz.tm=setTimeout(()=>t.style.display='none',4000)}
+  if(appHas('buzz')){try{BridgeApp.buzz(!!CFG.vib,!!CFG.snd,CFG.pat)}catch(e){}return}
+  if(CFG.vib)try{navigator.vibrate&&navigator.vibrate(PATS[CFG.pat])}catch(e){}
+  if(CFG.snd)beep();
+}
+function cfgUI(){
+  const w=$('cfgw'),app=!!window.BridgeApp,newApp=appHas('setPrefs');
+  const tg=(id,on)=>'<label class="tg"><input type="checkbox" id="'+id+'"'+(on?' checked':'')+'><span></span></label>';
+  $('cfg').innerHTML='<h2>🔔 교량 접근 알림 설정<button id="cfx">닫기</button></h2>'+
+    '<div class="row"><span><b>접근 알림</b><small>조사 교량(묶음) 앞에서 알려줌</small></span>'+tg('c_on',CFG.on)+'</div>'+
+    '<div id="c_more"'+(CFG.on?'':' class="dis"')+'>'+
+    '<div class="row"><span><b>진동</b></span>'+tg('c_vib',CFG.vib)+'</div>'+
+    '<div class="sub"><b>진동 길이</b><div class="chips">'+[['s','짧게'],['n','보통'],['l','길게']].map(([k,t])=>'<label><input type="radio" name="c_pat" value="'+k+'"'+(CFG.pat===k?' checked':'')+'>'+t+'</label>').join('')+'</div></div>'+
+    '<div class="row"><span><b>알림음</b><small>휴대폰이 무음·진동 모드면 소리는 안 남</small></span>'+tg('c_snd',CFG.snd)+'</div>'+
+    '<div class="sub"><b>알림 거리</b> <small style="color:#777">(여러 개 선택 가능)</small><div class="chips">'+STEP_OPTS.map(m=>'<label><input type="checkbox" name="c_d" value="'+m+'"'+(CFG.d.includes(m)?' checked':'')+'>'+stepTxt(m)+' 앞</label>').join('')+'</div></div>'+
+    '</div><button class="ab" id="c_test">알림 시험해 보기</button>'+
+    (app&&!newApp?'<div class="note">이 앱은 예전 버전(1.0)이라 <b>화면이 꺼졌을 때의 알림</b>에는 설정이 적용되지 않습니다. 새 버전(1.1) APK를 설치하세요.</div>':
+     !app?'<div class="note">웹(브라우저)에서는 <b>화면이 켜져 있을 때만</b> 알립니다. 화면이 꺼져도 알림을 받으려면 안드로이드 앱을 쓰세요.</div>':'');
+  w.classList.add('on');
+  const upd=()=>{CFG.on=$('c_on').checked;CFG.vib=$('c_vib').checked;CFG.snd=$('c_snd').checked;
+    CFG.pat=(w.querySelector('[name=c_pat]:checked')||{}).value||'n';
+    CFG.d=[...w.querySelectorAll('[name=c_d]:checked')].map(i=>+i.value).sort((a,b)=>b-a);
+    $('c_more').className=CFG.on?'':'dis';cfgSave()};
+  w.querySelectorAll('input').forEach(i=>i.onchange=()=>{
+    if(i.name==='c_d'&&!w.querySelector('[name=c_d]:checked')){i.checked=true;alert('알림 거리는 하나 이상 골라야 합니다. 알림을 끄려면 맨 위 "접근 알림"을 끄세요.')}
+    upd()});
+  $('c_test').onclick=()=>{buzz('시험 · '+stepTxt(CFG.d[0]||1000)+' 앞 · 묶음 1',true);if(appHas('testAlert'))setTimeout(()=>{try{BridgeApp.testAlert()}catch(e){}},300)};
+  $('cfx').onclick=()=>w.classList.remove('on');
+  w.onclick=e=>{if(e.target===w)w.classList.remove('on')};
+}
+(function(){const w=document.createElement('div');w.id='cfgw';w.innerHTML='<div id="cfg"></div>';document.body.appendChild(w)})();
+
+// 지도 버튼: 📍 GPS 켜기/끄기 · ◎ 내 위치 따라가기 · ⤢ 지도 크게(휴대폰) · 🔔 알림 설정
+let bG,bF,bB,bN;
 const GC2=L.Control.extend({options:{position:'topleft'},onAdd(){
   const c=L.DomUtil.create('div','leaflet-bar gbar');
   bG=L.DomUtil.create('a','',c);bG.title='내 위치(GPS) 켜기/끄기';bG.innerHTML='📍';
   bF=L.DomUtil.create('a','',c);bF.title='내 위치 따라가기';bF.innerHTML='◎';
   bB=L.DomUtil.create('a','',c);bB.title='지도 크게/작게';bB.innerHTML='⤢';
+  bN=L.DomUtil.create('a','',c);bN.title='교량 접근 알림 설정(진동·소리·거리)';bN.innerHTML='🔔';
   L.DomEvent.disableClickPropagation(c);
+  L.DomEvent.on(bN,'click',e=>{L.DomEvent.preventDefault(e);cfgUI()});
   L.DomEvent.on(bG,'click',e=>{L.DomEvent.preventDefault(e);gWatch==null?gpsStart():gpsStop()});
   L.DomEvent.on(bF,'click',e=>{L.DomEvent.preventDefault(e);if(gWatch==null){gpsStart();return}follow=true;bF.classList.add('on');if(last)map.setView(last.ll,Math.max(map.getZoom(),14))});
   L.DomEvent.on(bB,'click',e=>{L.DomEvent.preventDefault(e);toggleMH()});
@@ -374,6 +447,7 @@ map.on('dragstart',gpsUnfollow);
 
 const gp=L.DomUtil.create('div','',map.getContainer());gp.id='gp';
 L.DomEvent.disableClickPropagation(gp);L.DomEvent.disableScrollPropagation(gp);
+L.DomUtil.create('div','',map.getContainer()).id='atoast';
 
 async function keepAwake(){try{if('wakeLock' in navigator&&gWatch!=null&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',keepAwake);
@@ -395,7 +469,8 @@ function gpsStart(){
   follow=true;gFirst=true;bF.classList.add('on');bG.classList.add('on','wait');
   gWatch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
   keepAwake();
-  if(window.BridgeApp){appTargets();try{BridgeApp.start()}catch(e){}}
+  if(!appHas('buzz'))try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}   // 소리는 버튼을 누를 때 준비해야 나중에 남
+  if(window.BridgeApp){cfgPush();appTargets();try{BridgeApp.start()}catch(e){}}
 }
 // 안드로이드 앱: 화면이 꺼져도 알림을 주도록 조사 대상(묶음·단독 교량 시작점)을 앱에 전달
 function appTargets(){if(!window.BridgeApp)return;try{
@@ -455,7 +530,10 @@ function panel(ll,acc,spd){
       }
       if(n2)h+='<div class="nx2" '+(n2.id?'data-g="'+n2.id+'"':'data-no="'+n2.m[0].r.no+'"')+'>그다음: '+esc(uName(n2))+' · '+fmtD(n2.s0-me.s)+'</div>';
       const key=dir+(n1.id||n1.m[0].r.no);
-      if(near&&!buzzed[key]){buzzed[key]=1;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+      // 설정한 거리(예: 1km·300m) 앞에서 한 번씩 알림. 가장 가까운 단계 하나만, 더 먼 단계는 건너뜀 처리
+      if(!inside&&CFG.on){const st=[...CFG.d].sort((a,b)=>a-b),k=st.findIndex(m=>d1<=m);
+        if(d1>st[st.length-1]+500)st.forEach(m=>delete buzzed[key+'_'+m]);   // 회차해서 다시 오면 또 알림
+        if(k>=0&&!buzzed[key+'_'+st[k]]){st.slice(k).forEach(m=>buzzed[key+'_'+m]=1);buzz(stepTxt(st[k])+' 앞 · '+uName(n1)+' ('+fmtD(d1)+')')}}
     }else h+='<div class="nx2">이 방향으로 남은 조사 교량이 없습니다.</div>';
     // 방금 지나친 단위(끝난 지 5km 이내) → 카카오맵 회차 길안내 (묶음이면 묶음 전체 재측정)
     const pv=U.filter(g=>me.s-g.s1>=30&&me.s-g.s1<5000).pop();
@@ -623,7 +701,7 @@ function addUI(){
 // 마지막으로 고른 노선·방향으로 시작 (사이트·이 기기 노선을 불러온 뒤 다시 확인)
 try{const sd=localStorage.getItem('dir');if(sd&&D[sd])dir=sd}catch(e){}
 setTitle();draw();
-if(TEST)window.__rb={readTable,tableToBridges,buildRoute,addRoute,saveToSite,deleteFromSite,loadUserRoutes,addUI,PJ,appTargets,USER:()=>USER};
+if(TEST)window.__rb={readTable,tableToBridges,buildRoute,addRoute,saveToSite,deleteFromSite,loadUserRoutes,addUI,PJ,appTargets,USER:()=>USER,onPos,ptAt,groups,dir:()=>dir,CFG:()=>CFG};
 loadUserRoutes().then(()=>{const sd=lsGet('dir');if(sd&&D[sd]&&sd!==dir){dir=sd;setTitle();draw()}});
 }
 </script></body></html>
