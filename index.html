@@ -60,6 +60,10 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 #gp .nx.near .dist{color:#c0392b}
 .kk{display:block;width:100%;margin-top:7px;padding:9px 8px;border:0;border-radius:6px;background:#fee500;color:#191919;font:700 13px/1.3 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;cursor:pointer;text-align:center}
 .kk:active{background:#f5d800}
+/* 번호 방식(교량순/조사순) */
+.numsw{display:flex;align-items:center;gap:4px;margin:6px 0 2px;font-size:12px;color:#555}
+.numsw button{border:1.5px solid #c9d6e3;background:#fff;border-radius:14px;padding:4px 11px;font:inherit;font-size:12px;cursor:pointer;color:#333}
+.numsw button.on{border-color:#1f4e79;background:#1f4e79;color:#fff;font-weight:700}
 /* 알림 설정 */
 #cfgw{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;padding:16px}
 #cfgw.on{display:flex}
@@ -107,6 +111,7 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 <select id="dirSel" class="dsel" aria-label="노선·방향 선택"><optgroup label="대전당진선"><option value="대전">대전당진선 · 대전방향</option><option value="당진">대전당진선 · 당진방향</option></optgroup><optgroup label="평택제천선"><option value="제천">평택제천선 · 제천방향</option></optgroup></select>
 <div class="seg sm" id="tabs"><button data-t="list" class="on">교량 목록</button><button data-t="info">나들목·회차 정보</button><button data-t="add">노선 추가</button></div>
 <div id="lhd"><input id="q" placeholder="교량명·신축이음형식 검색">
+<div id="numsw" class="numsw"><span>번호</span><button data-m="b">교량순</button><button data-m="f">조사순</button></div>
 <div id="cnt"></div>
 <div class="lg"><span>점선=추정위치</span><span>◆=회차 지점</span></div>
 <div style="font-size:12px;color:#555;margin-top:4px">교량을 누르면 <b>지나쳤을 때 회차 루트</b>가 지도에 그려집니다.</div></div></div>
@@ -163,6 +168,8 @@ function draw(){
   layer.clearLayers();rl.clearLayers();marks={};$('det').style.display='none';
   if(tab==='list')$('lhd').style.display=dir?'':'none';
   if(!dir){$('cnt').textContent='';if(tab==='list')$('body').innerHTML=noRouteMsg();map.setView([36.4,127.6],7);return}
+  {const ns=$('numsw');ns.style.display=RT[dir].gen?'':'none';ns.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===numMode))}
+  groups(dir);   // 조사순 번호(fl) 준비
   const q=$('q').value.trim(),showAll=false;
   L.polyline(lines[dir],{color:'#1f4e79',weight:5,opacity:.45}).addTo(layer);
   icLayer();
@@ -180,16 +187,16 @@ function draw(){
     if(pf&&!rh&&!isF(r)){h+='<div class="gap">'+esc(r.sec)+' — 1102 번호 1번부터</div>';rh=true}
     if(!hit)return; r.sv?nsv++:nx++;
     const grp=r.sv?grpOf(dir,r):null;
-    if(grp&&!seen[grp.id]){seen[grp.id]=1;h+='<div class="grp" data-g="'+grp.id+'"><span class="gb">'+grp.id+'</span><span><b>묶음 '+grp.id+' · 교량 '+grp.m.length+'개</b><small>'+esc(grpNames(grp))+' · 진행순 '+grp.m.map(x=>x.r.sn).join('→')+'</small></span><span class="km">약 '+fmtD(grp.s1-grp.s0)+'</span></div>'}
+    if(grp&&!seen[grp.id]){seen[grp.id]=1;h+='<div class="grp" data-g="'+grp.id+'"><span class="gb">'+grp.id+'</span><span><b>묶음 '+grp.id+' · 교량 '+grp.m.length+'개</b><small>'+esc(grpNames(grp))+' · 진행순 '+grp.m.map(x=>NUM(x.r)).join('→')+'</small></span><span class="km">약 '+fmtD(grp.s1-grp.s0)+'</span></div>'}
     // 핀 = 교량 시작점(진행방향), 교량 구간(시작~끝)은 색 띠로 표시. 점선 핀 = 시작점이 추정(OSM 교량 구간 없음)
     const est=r.st?r.ss===0:r.acc==='이정 보간(추정)',sz=r.sv?26:16,sp=spanOf(dir,r);
     if(r.st)L.polyline(subLine(dir,sp.s0,sp.s1),{color:r.sv?col(r.jt):'#9aa0a6',weight:r.sv?7:4,opacity:r.sv?.9:.7,dashArray:est?'6 5':null,interactive:false}).addTo(layer);
-    const ic=L.divIcon({className:'',html:'<div class="pin'+(est?' est':'')+(r.sv?' sv':'')+'" style="width:'+sz+'px;height:'+sz+'px;line-height:'+(sz-4)+'px;font-size:'+(r.sv?11:9)+'px;background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?r.sn:'')+'</div>',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+    const ic=L.divIcon({className:'',html:'<div class="pin'+(est?' est':'')+(r.sv?' sv':'')+'" style="width:'+sz+'px;height:'+sz+'px;line-height:'+(sz-4)+'px;font-size:'+(r.sv?(String(NUM(r)).length>3?8:String(NUM(r)).length>2?9.5:11):9)+'px;background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'')+'</div>',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
     const m=L.marker(r.st?ptAt(dir,sp.s0):[r.lat,r.lng],{icon:ic,zIndexOffset:r.sv?200:0}).addTo(layer);
-    m.bindPopup('<b>'+(r.sv?r.sn+'. ':'')+esc(r.name)+'</b><table class="pop">'+(RT[dir].gen?[['이정(A1)',r.km+' km'],['신축이음',r.jt],['연장',r.len+' m'],['상부형식',r.sup],['구간',r.fr+' ~ '+r.to],['폴더',r.fn],['위치 근거',r.acc]]:[['이정',(r.pk??r.km)+' km'],['신축이음',r.jt],['교량구분',r.type],['연장',r.len+' m'],['상부형식',r.sup],['상태등급',r.grade],['1102 조사지점',r.sv?r.pts:'1102에 없음'],['위치 근거',r.acc]]).concat([['핀 위치',r.st?(r.ss?'교량 시작점 (OSM 교량 구간 기준)':(RT[dir].gen?'교량 시작점 (이정 A1로 계산)':'교량 시작점 (추정: 위치점 ±연장/2)')):'교량 위치점']]).map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table>'+(grp?'<div style="margin-top:4px;font-size:12px;color:#b26a00"><b>묶음 '+grp.id+'</b> · 교량 '+grp.m.length+'개 함께 측정</div><button class="kk" onclick="kakaoGoGrp(\''+grp.id+'\')">카카오맵 회차 길안내 (묶음 '+grp.id+' 전체)</button>':r.sv?'<button class="kk" onclick="kakaoGo('+r.no+')">카카오맵으로 회차 길안내</button>':''));
+    m.bindPopup('<b>'+(r.sv?NUM(r)+'. ':'')+esc(r.name)+'</b><table class="pop">'+(RT[dir].gen?[['이정(A1)',r.km+' km'],['신축이음',r.jt],['연장',r.len+' m'],['상부형식',r.sup],['구간',r.fr+' ~ '+r.to],['폴더',r.fn],['위치 근거',r.acc]]:[['이정',(r.pk??r.km)+' km'],['신축이음',r.jt],['교량구분',r.type],['연장',r.len+' m'],['상부형식',r.sup],['상태등급',r.grade],['1102 조사지점',r.sv?r.pts:'1102에 없음'],['위치 근거',r.acc]]).concat([['핀 위치',r.st?(r.ss?'교량 시작점 (OSM 교량 구간 기준)':(RT[dir].gen?'교량 시작점 (이정 A1로 계산)':'교량 시작점 (추정: 위치점 ±연장/2)')):'교량 위치점']]).map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table>'+(grp?'<div style="margin-top:4px;font-size:12px;color:#b26a00"><b>묶음 '+grp.id+'</b> · 교량 '+grp.m.length+'개 함께 측정</div><button class="kk" onclick="kakaoGoGrp(\''+grp.id+'\')">카카오맵 회차 길안내 (묶음 '+grp.id+' 전체)</button>':r.sv?'<button class="kk" onclick="kakaoGo('+r.no+')">카카오맵으로 회차 길안내</button>':''));
     m.on('click',()=>{if(r.sv)showBridge(r)});
     marks[r.no]=m;
-    h+='<div class="it'+(r.sv?'':' off')+(grp?' ing':'')+'" data-n="'+r.no+'"><span class="n" style="background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?r.sn:'–')+'</span><span><b>'+esc(r.name)+'</b><small>'+(grp?'<em class="gm">묶음 '+grp.id+'</em> ':'')+esc(r.jt)+' · '+r.len+'m'+(est?' · 추정위치':'')+'</small></span><span class="km">'+(r.pk??r.km)+' km'+(r.rt?'<i>놓치면 +'+r.rt.t+'km</i>':'')+'</span></div>';
+    h+='<div class="it'+(r.sv?'':' off')+(grp?' ing':'')+'" data-n="'+r.no+'"><span class="n" style="background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'–')+'</span><span><b>'+esc(r.name)+'</b><small>'+(grp?'<em class="gm">묶음 '+grp.id+'</em> ':'')+esc(r.jt)+' · '+r.len+'m'+(est?' · 추정위치':'')+'</small></span><span class="km">'+(r.pk??r.km)+' km'+(r.rt?'<i>놓치면 +'+r.rt.t+'km</i>':'')+'</span></div>';
   });
   const G=groups(dir),gm=G.filter(g=>g.id);
   $('cnt').textContent=RT[dir].gen?RT[dir].route+' '+RT[dir].dn+' 조사 교량 '+nsv+'개 · 폴더 '+G.length+'개(2개 이상 묶음 '+gm.length+'개)':dir+'방향 1102 공통 교량 '+nsv+'개'+(nx?' (+ 1102에 없는 '+nx+'개)':'')+' · 400m 묶음 '+gm.length+'개 → 측정 지점 '+G.length+'곳';
@@ -201,7 +208,7 @@ function showBridge(r){if(r.rt){showRoute(r);return}const g=grpOf(dir,r);if(g){s
   gpsUnfollow();rl.clearLayers();const sp=spanOf(dir,r);
   L.polyline(subLine(dir,sp.s0-30,sp.s1+30),{color:'#e65100',weight:10,opacity:.85,lineCap:'round'}).addTo(rl);
   map.fitBounds(L.latLngBounds(subLine(dir,sp.s0-500,sp.s1+500)),{padding:[60,60]});
-  $('det').innerHTML='<h2><span>'+r.sn+'. '+esc(r.name)+' <small style="font-weight:400;color:#666">'+r.km+' km</small></span><button id="dx">닫기</button></h2><div class="tot">'+esc(r.jt)+' · '+r.len+'m · '+esc(r.fr)+' ~ '+esc(r.to)+'</div>'+
+  $('det').innerHTML='<h2><span>'+NUM(r)+'. '+esc(r.name)+' <small style="font-weight:400;color:#666">'+r.km+' km</small></span><button id="dx">닫기</button></h2><div class="tot">'+esc(r.jt)+' · '+r.len+'m · '+esc(r.fr)+' ~ '+esc(r.to)+'</div>'+
     '<div class="w" style="background:#f3f6f9;color:#333">놓쳤을 때: 카카오맵이 앞쪽 IC에서 회차해 교량을 시작점부터 다시 지나도록 안내합니다.</div><button class="kk" onclick="kakaoGo('+r.no+')">카카오맵으로 회차 길안내</button>';
   $('det').style.display='block';$('dx').onclick=()=>{rl.clearLayers();$('det').style.display='none'};
   document.querySelectorAll('.it.sel,.grp.sel').forEach(x=>x.classList.remove('sel'));const it=document.querySelector('.it[data-n="'+r.no+'"]');if(it)it.classList.add('sel')}
@@ -213,7 +220,7 @@ function showRoute(r){
   put(g[0][g[0].length-1],'① '+r.rt.X+' 회차');put(g[1][g[1].length-1],'② '+r.rt.Y+' 회차');
   map.fitBounds(L.latLngBounds([].concat(...g)),{padding:[50,50]});
   const st=r.rt.s.map((s,i)=>'<li><span style="background:'+LEG[i]+'"></span><div>'+esc(s)+'</div></li>').join('');
-  $('det').innerHTML='<h2><span>'+r.sn+'. '+esc(r.name)+' <small style="font-weight:400;color:#666">'+r.pk+' km</small></span><button id="dx">닫기</button></h2><div class="tot">지나쳤을 때 회차 루트 · 총 약 '+r.rt.t+' km · 약 '+r.rt.m+'분</div><ol>'+st+'</ol>'+(r.rt.w.length?'<div class="w">'+r.rt.w.map(esc).join('<br>')+'</div>':'')+(function(){const g=grpOf(dir,r);return g?'<div class="w" style="background:#fff3e0;color:#8a4b00">이 교량은 <b>묶음 '+g.id+'</b>(교량 '+g.m.length+'개: '+g.m.map(x=>x.r.sn).join('→')+')에 속합니다. 카카오 길안내는 묶음 전체를 다시 지나도록 안내합니다. <a href="#" onclick="showGroupId(\''+g.id+'\');return false">묶음 보기</a></div><button class="kk" onclick="kakaoGoGrp(\''+g.id+'\')">카카오맵 회차 길안내 (묶음 '+g.id+' 전체 재측정)</button>':'<button class="kk" onclick="kakaoGo('+r.no+')">카카오맵으로 회차 길안내 (① '+esc(r.rt.X)+' → ② '+esc(r.rt.Y)+' → 재측정)</button>'})();
+  $('det').innerHTML='<h2><span>'+NUM(r)+'. '+esc(r.name)+' <small style="font-weight:400;color:#666">'+r.pk+' km</small></span><button id="dx">닫기</button></h2><div class="tot">지나쳤을 때 회차 루트 · 총 약 '+r.rt.t+' km · 약 '+r.rt.m+'분</div><ol>'+st+'</ol>'+(r.rt.w.length?'<div class="w">'+r.rt.w.map(esc).join('<br>')+'</div>':'')+(function(){const g=grpOf(dir,r);return g?'<div class="w" style="background:#fff3e0;color:#8a4b00">이 교량은 <b>묶음 '+g.id+'</b>(교량 '+g.m.length+'개: '+g.m.map(x=>NUM(x.r)).join('→')+')에 속합니다. 카카오 길안내는 묶음 전체를 다시 지나도록 안내합니다. <a href="#" onclick="showGroupId(\''+g.id+'\');return false">묶음 보기</a></div><button class="kk" onclick="kakaoGoGrp(\''+g.id+'\')">카카오맵 회차 길안내 (묶음 '+g.id+' 전체 재측정)</button>':'<button class="kk" onclick="kakaoGo('+r.no+')">카카오맵으로 회차 길안내 (① '+esc(r.rt.X)+' → ② '+esc(r.rt.Y)+' → 재측정)</button>'})();
   $('det').style.display='block';$('dx').onclick=()=>{rl.clearLayers();$('det').style.display='none'};
   document.querySelectorAll('.it.sel,.grp.sel').forEach(x=>x.classList.remove('sel'));const it=document.querySelector('.it[data-n="'+r.no+'"]');if(it){it.classList.add('sel')}
 }
@@ -223,7 +230,7 @@ function showGroup(g){
   L.polyline(subLine(dir,g.s0-60,g.s1+60),{color:'#e65100',weight:10,opacity:.85,lineCap:'round'}).addTo(rl);
   map.fitBounds(L.latLngBounds(subLine(dir,g.s0-400,g.s1+400)),{padding:[60,60]});
   const a=g.m[0].r,b=g.m[g.m.length-1].r;
-  const rows=g.m.map((x,i)=>'<li data-n="'+x.r.no+'"><span class="n" style="background:'+col(x.r.jt)+'">'+x.r.sn+'</span><div><b>'+esc(x.r.name)+'</b> <small>'+esc(x.r.jt)+' · '+x.r.len+'m'+(x.r.acc==='이정 보간(추정)'?' · 추정위치':'')+'</small>'+(i?'<br><small class="gp2">↑ 앞 교량 끝에서 '+Math.round(x.gap)+'m'+(x.gap<0?' (위치 겹침)':'')+'</small>':'')+'</div></li>').join('');
+  const rows=g.m.map((x,i)=>'<li data-n="'+x.r.no+'"><span class="n" style="background:'+col(x.r.jt)+'">'+NUM(x.r)+'</span><div><b>'+esc(x.r.name)+'</b> <small>'+esc(x.r.jt)+' · '+x.r.len+'m'+(x.r.acc==='이정 보간(추정)'?' · 추정위치':'')+'</small>'+(i?'<br><small class="gp2">↑ 앞 교량 끝에서 '+Math.round(x.gap)+'m'+(x.gap<0?' (위치 겹침)':'')+'</small>':'')+'</div></li>').join('');
   $('det').innerHTML='<h2><span><span class="gb">'+g.id+'</span> 묶음 '+g.id+' · 교량 '+g.m.length+'개</span><button id="dx">닫기</button></h2><div class="tot">구간 약 '+fmtD(g.s1-g.s0)+' · 진행 순서대로 · 400m 이내 연속</div><ol class="gl">'+rows+'</ol>'+
     '<div class="w" style="background:#f3f6f9;color:#333">'+(b.rt&&a.rt?'놓쳤을 때: ① '+esc(b.rt.X)+'에서 회차 → ② '+esc(a.rt.Y)+'에서 회차 → 묶음 '+g.id+' 전체 재측정':'놓쳤을 때: 카카오맵이 앞쪽 IC에서 회차해 묶음 '+g.id+' 전체를 첫 교량 시작점부터 다시 지나도록 안내합니다.')+(a.fn?'<br>폴더: '+esc(a.fn):'')+'</div>'+
     '<button class="kk" onclick="kakaoGoGrp(\''+g.id+'\')">카카오맵으로 회차 길안내 (묶음 '+g.id+' 전체)</button>';
@@ -246,6 +253,8 @@ $('body').addEventListener('click',e=>{const gh=e.target.closest('.grp');if(gh){
 $('dirSel').addEventListener('change',()=>{dir=$('dirSel').value||null;try{localStorage.setItem('dir',dir)}catch(e){}setTitle();$('q').value='';draw();if(tab==='info')info()});
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;[...$('tabs').children].forEach(x=>x.classList.toggle('on',x===b));$('lhd').style.display=tab==='list'?'':'none';if(tab==='info'){$('det').style.display='none';info();$('body').scrollTop=0}else if(tab==='add'){$('det').style.display='none';addUI();$('body').scrollTop=0}else draw()};
 $('q').addEventListener('input',draw);
+$('numsw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.m===numMode)return;numMode=b.dataset.m;try{localStorage.setItem('numMode',numMode)}catch(x){}
+  const c=map.getCenter(),z=map.getZoom();draw();map.setView(c,z,{animate:false});if(typeof last!=='undefined'&&last)panel(last.ll,last.acc,last.spd)});
 
 /* ===================== 실시간 GPS ===================== */
 const RAD=Math.PI/180,RE=6371000;
@@ -270,6 +279,9 @@ const spanOf=(d,r)=>bs(d).find(x=>x.r===r);
    1102 조사 교량을 노선(진행) 순서로 놓고, 앞 교량 끝 ~ 다음 교량 시작 간격이 400m 이내면 같은 묶음.
    간격 = 중심 간 거리 − (앞 교량 연장 + 다음 교량 연장)/2. 위치가 겹치면 음수 → 같은 묶음 */
 const GAP=400,grps={};
+// 교량 번호: 'b' = 교량순(1,2,3…), 'f' = 조사순(조사 순서 파일의 폴더번호, 묶음이면 3-1·3-2…)
+let numMode=(()=>{try{return localStorage.getItem('numMode')==='f'?'f':'b'}catch(e){return 'b'}})();
+const NUM=r=>numMode==='f'&&r.fl?r.fl:r.sn;
 const gLabel=i=>i<26?String.fromCharCode(65+i):'Z'+(i-25);
 const nmS=n=>String(n).replace(/\([^()]*\)$/,'');
 function groups(d){
@@ -278,7 +290,7 @@ function groups(d){
   if(RT[d].gen){const byF={};bs(d).forEach(x=>{(byF[x.r.f]=byF[x.r.f]||[]).push(x)});
     const G=Object.keys(byF).map(Number).map(f=>{const m=byF[f].sort((a,b)=>a.s0-b.s0);m.forEach((x,i)=>{x.gap=i?x.s0-m[i-1].s1:null});
       return {id:m.length>1?String(f).padStart(2,'0'):null,f,m,s0:Math.min(...m.map(x=>x.s0)),s1:Math.max(...m.map(x=>x.s1))}}).sort((a,b)=>a.s0-b.s0);
-    G.forEach(g=>g.m.forEach(x=>x.g=g));return grps[d]=G}
+    G.forEach(g=>g.m.forEach((x,i)=>{x.g=g;x.r.fl=g.m.length>1?g.f+'-'+(i+1):String(g.f)}));return grps[d]=G}   // fl = 조사순 번호(폴더번호, 묶음이면 3-1·3-2)
   const B=bs(d).filter(x=>x.r.sv).slice().sort((a,b)=>a.s0-b.s0),G=[];let cur=[];
   // 간격 = 다음 교량 시작점 − 앞 교량 끝점 (끝-끝 간격)
   B.forEach((x,i)=>{x.gap=null;if(i){const p=B[i-1];x.gap=x.s0-p.s1;if(x.gap>GAP){G.push(cur);cur=[]}}cur.push(x)});
@@ -529,7 +541,7 @@ function panel(ll,acc,spd){
   if(onR){
     // 측정 단위 = 400m 묶음(2개 이상) 또는 단독 교량. 묶음 구간 [s0,s1] 기준으로 다음/측정 중/방금 지남 판단
     const U=groups(dir),eta=d=>spd>3?' · 약 '+Math.max(1,Math.round(d/spd/60))+'분':'';
-    const uName=g=>g.id?'묶음 '+g.id+' · 교량 '+g.m.length+'개':g.m[0].r.sn+'. '+g.m[0].r.name;
+    const uName=g=>g.id?'묶음 '+g.id+' · 교량 '+g.m.length+'개':NUM(g.m[0].r)+'. '+g.m[0].r.name;
     const uIdx=U.findIndex(g=>g.s1+30>me.s);   // 아직 다 지나지 않은 첫 단위
     const n1=U[uIdx],n2=uIdx>=0?U[uIdx+1]:null;
     if(n1){
@@ -537,10 +549,10 @@ function panel(ll,acc,spd){
       if(n1.id){
         const rem=n1.m.filter(x=>x.s1>me.s);
         h+='<div class="nx'+(near||inside?' near':'')+'" data-g="'+n1.id+'"><span class="gb">'+n1.id+'</span><span><b>'+(inside?'측정 중 · ':'다음 ')+'묶음 '+n1.id+' · 교량 '+n1.m.length+'개</b><small>'+esc(grpNames(n1))+' · 구간 '+fmtD(n1.s1-n1.s0)+(inside?'':eta(d1))+'</small></span><span class="dist">'+(inside?'남은 '+rem.length+'개':fmtD(d1))+'</span></div>';
-        h+='<div class="nx2" style="border-top:0;padding-top:2px">'+n1.m.map(x=>{const dd=x.s0-me.s,done=x.s1<=me.s;return '<span style="white-space:nowrap;'+(done?'color:#aaa;text-decoration:line-through':'')+'">'+x.r.sn+'.'+esc(nmS(x.r.name))+(done?'':' '+(dd<=30?'통과 중':fmtD(dd)))+'</span>'}).join(' → ')+'</div>';
+        h+='<div class="nx2" style="border-top:0;padding-top:2px">'+n1.m.map(x=>{const dd=x.s0-me.s,done=x.s1<=me.s;return '<span style="white-space:nowrap;'+(done?'color:#aaa;text-decoration:line-through':'')+'">'+NUM(x.r)+'.'+esc(nmS(x.r.name))+(done?'':' '+(dd<=30?'통과 중':fmtD(dd)))+'</span>'}).join(' → ')+'</div>';
       }else{
         const r=n1.m[0].r,dd=Math.max(0,n1.m[0].s0-me.s);   // 교량 시작점까지
-        h+='<div class="nx'+(near?' near':'')+'" data-no="'+r.no+'"><span class="n" style="background:'+col(r.jt)+'">'+r.sn+'</span><span><b>'+esc(r.name)+'</b><small>다음 교량(단독) · '+esc(r.jt)+' · '+r.len+'m · '+(r.pk??r.km)+'km'+eta(dd)+'</small></span><span class="dist">'+(dd<30?'통과 중':fmtD(dd))+(r.rt?'<small>놓치면 +'+r.rt.t+'km</small>':'')+'</span></div>';
+        h+='<div class="nx'+(near?' near':'')+'" data-no="'+r.no+'"><span class="n" style="background:'+col(r.jt)+'">'+NUM(r)+'</span><span><b>'+esc(r.name)+'</b><small>다음 교량(단독) · '+esc(r.jt)+' · '+r.len+'m · '+(r.pk??r.km)+'km'+eta(dd)+'</small></span><span class="dist">'+(dd<30?'통과 중':fmtD(dd))+(r.rt?'<small>놓치면 +'+r.rt.t+'km</small>':'')+'</span></div>';
       }
       if(n2)h+='<div class="nx2" '+(n2.id?'data-g="'+n2.id+'"':'data-no="'+n2.m[0].r.no+'"')+'>그다음: '+esc(uName(n2))+' · '+fmtD(n2.s0-me.s)+'</div>';
       const key=dir+(n1.id||n1.m[0].r.no);
@@ -556,7 +568,7 @@ function panel(ll,acc,spd){
   }else{
     let nb=null,nd=1e12;list.forEach(x=>{const d=hav(ll,[x.r.lat,x.r.lng]);if(d<nd){nd=d;nb=x}});
     h+='<div class="warn">고속도로 노선에서 약 '+fmtD(me.d)+' 떨어져 있습니다.</div>';
-    if(nb)h+='<div class="nx2" data-no="'+nb.r.no+'">가장 가까운 교량: '+(nb.r.sv?nb.r.sn+'. ':'')+esc(nb.r.name)+' · 직선 '+fmtD(nd)+'</div>';
+    if(nb)h+='<div class="nx2" data-no="'+nb.r.no+'">가장 가까운 교량: '+(nb.r.sv?NUM(nb.r)+'. ':'')+esc(nb.r.name)+' · 직선 '+fmtD(nd)+'</div>';
   }
   gp.innerHTML=h;gp.style.display='block';
   const sw=$('gsw');if(sw)sw.onclick=()=>{const o=dir==='대전'?'당진':'대전';$('dirSel').value=o;$('dirSel').dispatchEvent(new Event('change'));hist=[];follow=true;bF.classList.add('on');if(last){map.setView(last.ll,Math.max(map.getZoom(),14));panel(last.ll,last.acc,last.spd)}};
