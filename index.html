@@ -642,7 +642,7 @@ function tableToBridges(rows){
       const toks=(m[3]||'').split('_').map(s=>s.trim()).filter(Boolean),fk=m[2]?+m[2]:null;
       const suf=(rs.map(b=>(b.name.match(/(\([^()]+\))$/)||[])[1]).find(Boolean))||(rs[0].dirN?'('+rs[0].dirN+')':'');
       toks.forEach((t,ti)=>{const r=rs.find(b=>base(b.name)===t);
-        if(r){r.ti=ti;if(ti===0&&fk!=null&&r.km!=null&&Math.abs(r.km-fk)>.05)W.push('"'+r.name+'" 이정 '+r.km+' ≠ 조사명의 '+fk+'k ("'+fn+'")')}
+        if(r){r.ti=ti;if(ti===0)r.fk=fk;if(ti===0&&fk!=null&&r.km!=null&&Math.abs(r.km-fk)>.05)W.push('"'+r.name+'" 이정 '+r.km+' ≠ 조사명의 '+fk+'k ("'+fn+'")')}
         else B.push({i:1e6+B.length,name:t+suf,km:null,len:0,jt:'',ic:'',jc:'',sup:'',f:k+1,fn,ti,route:rs[0].route,dirN:rs[0].dirN,st:null,en:null,added:1})});
       rs.forEach(r=>{if(r.ti==null){r.ti=toks.length;W.push('"'+r.name+'"이(가) 조사명 "'+fn+'"에 없음')}})});
     const ad=B.filter(b=>b.added);if(ad.length)W.push('행이 없어 조사명에서 채운 교량 '+ad.length+'개: '+ad.slice(0,6).map(b=>b.name).join(', ')+(ad.length>6?' …':'')+' → 이정·교장·신축이음은 교량 자료에서 채움');
@@ -658,8 +658,18 @@ function tableToBridges(rows){
 let COORDS=null,JOINTS=null;
 async function jointsIndex(){if(JOINTS)return JOINTS;const j=await (await fetch('joints.json')).json();const m={};j.rows.forEach(r=>{(m[r[0]]=m[r[0]]||[]).push(r)});return JOINTS=m}
 async function coordsIndex(){if(COORDS)return COORDS;const j=await (await fetch('coords.json')).json();const m={};j.rows.forEach(r=>{(m[r[0]]=m[r[0]]||[]).push(r)});return COORDS=m}
-const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
-async function overpass(q,log){let wait=4000;for(let k=0;k<6;k++){const ep=OVP[k%OVP.length];try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),120000);const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ac.signal});clearTimeout(tm);if(r.ok)return await r.json();log('OSM 서버 응답 '+r.status+' — 다시 시도')}catch(e){log('OSM 서버 연결 실패 — 다시 시도')}await new Promise(x=>setTimeout(x,wait));wait*=1.6}throw new Error('OpenStreetMap 서버가 바쁩니다. 잠시 뒤 다시 시도하세요.')}
+// OpenStreetMap(Overpass) 서버 여러 곳에 동시에 묻고 가장 먼저 온 답을 씀 (한 곳이 죽어 있어도 멈추지 않게)
+const OVP=['https://overpass.openstreetmap.fr/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+async function overpass(q,log){
+  for(let round=0;round<3;round++){
+    const ctl=OVP.map(()=>new AbortController());let fails=0;
+    try{const j=await Promise.any(OVP.map((ep,i)=>(async()=>{const tm=setTimeout(()=>ctl[i].abort(),100000);
+        try{const r=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl[i].signal});if(!r.ok)throw new Error(r.status);const x=await r.json();if(!x||!Array.isArray(x.elements))throw new Error('bad');return x}
+        catch(e){fails++;throw e}finally{clearTimeout(tm)}})()));
+      ctl.forEach(c=>c.abort());return j}
+    catch(e){log('OSM 서버 '+OVP.length+'곳 모두 응답 없음 — '+(round<2?'잠시 뒤 다시 시도':'포기'))}
+    if(round<2)await new Promise(x=>setTimeout(x,8000*(round+1)))}
+  throw new Error('OpenStreetMap 서버가 모두 바쁩니다. 잠시 뒤 다시 시도하세요.')}
 // 경위도 점들의 노선 투영 도구
 function mkLine(pts){const C=[0];for(let i=1;i<pts.length;i++)C.push(C[i-1]+hav(pts[i-1],pts[i]));
   const snapL=p=>{const kx=Math.cos(p[0]*RAD)*RE*RAD,ky=RE*RAD;let best={d:1e12,s:0};for(let i=1;i<pts.length;i++){const ax=(pts[i-1][1]-p[1])*kx,ay=(pts[i-1][0]-p[0])*ky,bx=(pts[i][1]-p[1])*kx,by=(pts[i][0]-p[0])*ky,dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;let t=l2?-(ax*dx+ay*dy)/l2:0;t=t<0?0:t>1?1:t;const dd=Math.hypot(ax+t*dx,ay+t*dy);if(dd<best.d)best={d:dd,s:C[i-1]+t*(C[i]-C[i-1])}}return best};
@@ -669,12 +679,22 @@ async function buildRoute(B,srcName,log){
   // 2) 노선·방향
   (B.warn||[]).forEach(w=>log('⚠ '+w));
   // 교량 자료(신축이음장치_GPS_결합): 교량명 → 이정·연장·신축이음 형식. 파일에 없거나 틀린 값을 채움
-  try{const JX=await jointsIndex(),rn=s=>String(s||'').replace(/\s/g,'');let nF=0,nJ=0;const fix=[];
+  // 파일 이정이 교량 자료와 다를 때는 파일 값을 쓰되, 파일 값이 스스로 맞지 않을 때만(조사명 이정과 다르거나 진행 순서를 깨뜨림) 교량 자료 값으로 고침
+  //   (교량 자료에도 1~5km씩 틀린 이정이 있음: 예) 평택제천선 송탄교 21.84 ↔ 실제 16.84)
+  try{const JX=await jointsIndex(),rn=s=>String(s||'').replace(/\s/g,'');let nF=0,nJ=0;const fix=[],keep=[];
     const byR={};B.forEach(b=>(JX[b.name]||[]).forEach(j=>byR[j[1]]=(byR[j[1]]||0)+1));const top=Object.keys(byR).sort((a,b)=>byR[b]-byR[a])[0];
-    B.forEach(b=>{const L=JX[b.name];if(!L)return;const j=L.find(x=>rn(x[1])===rn(B.route))||L.find(x=>x[1]===top)||L[0];
-      if(b.km==null){b.km=j[2];nF++}else if(Math.abs(b.km-j[2])>.3){fix.push(b.name+' '+b.km+'→'+j[2]);b.km=j[2]}
+    const sg0=B.sign||1,fileKm=B.map(b=>b.km);
+    B.forEach((b,i)=>{const L=JX[b.name];if(!L)return;const j=L.find(x=>rn(x[1])===rn(B.route))||L.find(x=>x[1]===top)||L[0];
+      if(b.km==null){b.km=j[2];nF++}
+      else if(Math.abs(b.km-j[2])>.3){
+        const nb=(d)=>{for(let k=i+d;k>=0&&k<B.length;k+=d)if(fileKm[k]!=null)return fileKm[k];return null};const pk=nb(-1),nk=nb(1);
+        const ord=v=>(pk==null||sg0*(v-pk)>=-.05)&&(nk==null||sg0*(nk-v)>=-.05);
+        const badSelf=(b.fk!=null&&Math.abs(b.km-b.fk)>.05&&Math.abs(j[2]-b.fk)<=.05)||(!ord(b.km)&&ord(j[2]));
+        if(badSelf){fix.push(b.name+' '+b.km+'→'+j[2]);b.km=j[2]}else keep.push(b.name+' '+b.km+'(자료 '+j[2]+')')}
       if(!b.len&&j[3])b.len=j[3];if(!b.jt&&j[4]){b.jt=j[4];nJ++}});
-    log('교량 자료에서 채움: 이정 '+nF+'개 · 신축이음 형식 '+nJ+'개');if(fix.length)log('⚠ 파일 이정이 교량 자료와 달라 고침: '+fix.join(', '))}catch(e){log('⚠ 교량 자료(joints.json)를 불러오지 못했습니다')}
+    log('교량 자료에서 채움: 이정 '+nF+'개 · 신축이음 형식 '+nJ+'개');
+    if(fix.length)log('⚠ 파일 이정이 조사명·순서와 맞지 않아 교량 자료 값으로 고침: '+fix.join(', '));
+    if(keep.length)log('ⓘ 교량 자료와 이정이 다르지만 파일 값을 씀 '+keep.length+'개: '+keep.slice(0,6).join(', ')+(keep.length>6?' …':''))}catch(e){log('⚠ 교량 자료(joints.json)를 불러오지 못했습니다')}
   const sg=B.some(b=>b.f!=null)?kmSign(B):(B.sign||1);   // 채운 이정으로 진행방향 다시 판단
   const nj=B.filter(b=>!b.jt).length;if(nj)log('⚠ 신축이음 형식을 모르는 교량 '+nj+'개 → 회색(기타) 핀');
   const idx=await coordsIndex();const hits=[];B.forEach(b=>{const r=idx[b.name];if(r){if(!b.len&&r[0][5])b.len=+r[0][5];b.cp=[r[0][3],r[0][4]];hits.push({b,r:r[0]})}});
@@ -716,19 +736,30 @@ async function buildRoute(B,srcName,log){
   // 이정(m) → 노선 위치(s). K = 진행방향으로 교량에 들어가는 점의 이정(이정이 작아지는 방향이면 A1+교장)
   const K=r=>r.km*1000+(sg<0?r.len:0);
   const mkK=anc=>m=>{if(m<=anc[0][0])return anc[0][1]+sg*(m-anc[0][0]);if(m>=anc[anc.length-1][0])return anc[anc.length-1][1]+sg*(m-anc[anc.length-1][0]);for(let i=1;i<anc.length;i++)if(anc[i][0]>=m){const t=(m-anc[i-1][0])/((anc[i][0]-anc[i-1][0])||1);return anc[i-1][1]+t*(anc[i][1]-anc[i-1][1])}};
-  // 기준점 정리: 이정이 잘못 적힌 교량(주변과 300m 넘게 어긋남)은 기준에서 뺌
-  const tidy=A=>{A=A.sort((a,b)=>a[0]-b[0]);if(A.length<4)return A;const o=A.map(a=>a[1]-sg*a[0]);
-    return A.filter((a,i)=>{const nb=o.slice(Math.max(0,i-3),i).concat(o.slice(i+1,i+4)).sort((x,y)=>x-y);const md=nb[Math.floor(nb.length/2)];return Math.abs(o[i]-md)<=300})};
+  // 기준점 정리: 이정 순서와 노선 위치 순서가 뒤바뀌는 기준점만 뺌(가장 긴 순서 맞는 줄을 남김).
+  // 이정이 실제 거리와 수백 m 어긋나는 구간도 있으므로(예: 대전당진선 4~7km), 순서만 맞으면 OSM 교량명 위치를 그대로 기준으로 씀
+  const tidy=A=>{A=A.sort((a,b)=>a[0]-b[0]);const n=A.length;if(n<3)return A;const L=Array(n).fill(1),pv=Array(n).fill(-1);
+    for(let i=0;i<n;i++)for(let j=0;j<i;j++)if(A[i][0]>A[j][0]&&sg*(A[i][1]-A[j][1])>0&&L[j]+1>L[i]){L[i]=L[j]+1;pv[i]=j}
+    let k=L.indexOf(Math.max(...L));const keep=[];while(k>=0){keep.unshift(A[k]);k=pv[k]}return keep};
   let anc=tidy(res.filter(r=>r.osm&&r.km!=null).map(r=>[K(r),r.osm[0]])),win=80;
   if(anc.length<2){const offs=pts0.filter(h=>h.b.km!=null).map(h=>M.snap([h.r[3],h.r[4]]).s-sg*K(h.b)).sort((a,b)=>a-b);const o=offs[Math.floor(offs.length/2)];anc=[[0,o],[1e6,o+sg*1e6]];win=500;log('OSM 교량명 일치가 적어 좌표 자료로 이정을 맞춤')}
-  const place=(f,w)=>res.map(r=>{let s0,s1,src,p=null;
-    if(r.osm){[s0,s1]=r.osm;src=2}
-    else if(r.st&&M.snap(r.st).d<150){s0=M.snap(r.st).s;s1=r.en&&M.snap(r.en).d<150?M.snap(r.en).s:s0+r.len;if(s1<s0)[s0,s1]=[s1,s0];src=1}   // 파일의 시점·종점 좌표
-    else if(r.km==null){const c=r.cp?M.snap(r.cp):null;if(c&&c.d<1500){s0=c.s-r.len/2;s1=s0+r.len;src=0}else return {...r,lost:1}}   // 이정 없음 → 좌표 자료 위치
-    else{p=f(K(r));const q=BR.filter(x=>Math.abs(x.s0-p)<=w).map(x=>({x,dl:Math.abs((x.s1-x.s0)-r.len),ds:Math.abs(x.s0-p)})).filter(o=>o.dl<=Math.max(30,r.len*.4)).sort((a,b)=>a.ds-b.ds)[0];if(q){s0=q.x.s0;s1=q.x.s1;src=1}else{s0=p;s1=p+r.len;src=0}}
-    return {...r,s0,s1,src,dP:p==null?999:s0-p}});
+  const taken=new Set(res.filter(r=>r.osm).map(r=>Math.round(r.osm[0])));   // 이름으로 짝지어진 OSM 교량은 다른 교량이 못 씀
+  // 이름 없는 교량: ① 이정 위치 근처(w) 연장 비슷한 OSM 교량 → ② 없으면 400m 안에서 연장이 거의 같은(±10%) 교량
+  //   (이정이 실제 거리와 어긋나는 구간 대비). OSM 교량 하나는 한 교량만 쓰고, 가까운 짝부터 정함
+  const place=(f,w)=>{const used=new Set(taken);
+    const out=res.map(r=>{let s0,s1,src,p=null;
+      if(r.osm){[s0,s1]=r.osm;src=2}
+      else if(r.st&&M.snap(r.st).d<150){s0=M.snap(r.st).s;s1=r.en&&M.snap(r.en).d<150?M.snap(r.en).s:s0+r.len;if(s1<s0)[s0,s1]=[s1,s0];src=1}   // 파일의 시점·종점 좌표
+      else if(r.km==null){const c=r.cp?M.snap(r.cp):null;if(c&&c.d<1500){s0=c.s-r.len/2;s1=s0+r.len;src=0}else return {...r,lost:1}}   // 이정 없음 → 좌표 자료 위치
+      else{p=f(K(r));s0=p;s1=p+r.len;src=0}
+      return {...r,s0,s1,src,dP:p==null?999:s0-p,p}});
+    const tryMatch=(ww,tolF)=>{const C=[];out.forEach((o,i)=>{if(o.src!==0||o.p==null)return;const tol=tolF(o);if(tol==null)return;
+        BR.forEach(x=>{const k=Math.round(x.s0),ds=Math.abs(x.s0-o.p),dl=Math.abs((x.s1-x.s0)-o.len);if(ds<=ww&&dl<=tol)C.push({i,x,k,ds})})});
+      C.sort((a,b)=>a.ds-b.ds).forEach(c=>{const o=out[c.i];if(o.src!==0||used.has(c.k))return;used.add(c.k);o.s0=c.x.s0;o.s1=c.x.s1;o.src=1;o.dP=o.s0-o.p})};
+    tryMatch(w,o=>Math.max(30,o.len*.4));tryMatch(400,o=>o.len>=20?Math.max(8,o.len*.1):null);
+    return out};
   const o1=place(mkK(anc),win);let anc2=o1.filter(x=>x.km!=null&&!x.lost&&(x.src===2||(x.src===1&&Math.abs(x.dP)<=40))).map(x=>[K(x),x.s0]);anc2=tidy(anc2);
-  let out=anc2.length>=2?place(mkK(anc2),80):o1;
+  let out=anc2.length>=2?place(mkK(anc2),80):o1;if(TEST)window.__dbg={anc,anc2,BR,M,res,o1,out};
   const lost=out.filter(x=>x.lost);if(lost.length)log('⚠ 위치를 정하지 못해 뺀 교량 '+lost.length+'개: '+lost.map(x=>x.name).join(', '));
   out=out.filter(x=>!x.lost);
   // 이정이 없던 교량: 노선 위치에서 이정 역산
