@@ -268,7 +268,7 @@ function cleanPt(d,s0,sgn,icMin,noCross){
   const B=bs(d).map(x=>[x.s0,x.s1]),I=icS(d),max=cum(d).slice(-1)[0];
   for(let k=300;k<=5000;k+=50){const s=s0+sgn*k;if(s<300||s>max-300)break;
     // noCross: s0와 s 사이에 IC가 있으면 중단(그 IC로 들어와 교량을 건너뛸 수 있으므로)
-    if(noCross&&I.some(c=>(c-s0)*sgn>0&&(s-c)*sgn>0))break;
+    if(noCross&&I.some(c=>(c-s0)*sgn>-50&&(s-c)*sgn>0))break;   // 교량 끝과 IC 분기점이 붙어 있는 경우도 IC 너머로 보지 않음
     if(B.every(b=>s<b[0]-200||s>b[1]+200)&&I.every(c=>Math.abs(c-s)>=icMin))return ptAt(d,s)}
   return icMin>0?cleanPt(d,s0,sgn,0,noCross):null}
 // 노선 끝 분기점 너머 연결 고속도로의 IC (OpenStreetMap motorway_junction 좌표)
