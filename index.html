@@ -498,8 +498,9 @@ cfgPush();
 const stepTxt=m=>m>=1000?(m/1000)+'km':m+'m';
 let actx=null;
 function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();
-  [0,.22].forEach(t=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=t?1320:880;o.connect(g);g.connect(actx.destination);
-    const s=actx.currentTime+t;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.35,s+.02);g.gain.linearRampToValueAtTime(0,s+.18);o.start(s);o.stop(s+.2)})}catch(e){}}
+  // 짧은 비프 "삐—" (1kHz, 약 0.4초) — 앱과 같은 소리, 미디어 음량
+  const o=actx.createOscillator(),g=actx.createGain(),s=actx.currentTime;o.type='sine';o.frequency.value=1000;o.connect(g);g.connect(actx.destination);
+  g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.4,s+.02);g.gain.setValueAtTime(.4,s+.40);g.gain.linearRampToValueAtTime(0,s+.42);o.start(s);o.stop(s+.45)}catch(e){}}
 // 화면을 보고 있을 때의 알림(앱이면 앱의 진동·알림음, 브라우저면 웹 진동·삐 소리)
 function buzz(text,test){
   if(!CFG.on&&!test)return;
@@ -514,9 +515,9 @@ function cfgUI(){
   $('cfg').innerHTML='<h2>🔔 교량 접근 알림 설정<button id="cfx">닫기</button></h2>'+
     '<div class="row"><span><b>접근 알림</b><small>조사 교량(묶음) 앞에서 알려줌</small></span>'+tg('c_on',CFG.on)+'</div>'+
     '<div id="c_more"'+(CFG.on?'':' class="dis"')+'>'+
-    '<div class="row"><span><b>진동</b></span>'+tg('c_vib',CFG.vib)+'</div>'+
+    '<div class="row"><span><b>진동</b><small>앱 1.2부터 알람 진동으로 울림(시스템 진동을 꺼도 울림)</small></span>'+tg('c_vib',CFG.vib)+'</div>'+
     '<div class="sub"><b>진동 길이</b><div class="chips">'+[['s','짧게'],['n','보통'],['l','길게']].map(([k,t])=>'<label><input type="radio" name="c_pat" value="'+k+'"'+(CFG.pat===k?' checked':'')+'>'+t+'</label>').join('')+'</div></div>'+
-    '<div class="row"><span><b>알림음</b><small>휴대폰이 무음·진동 모드면 소리는 안 남</small></span>'+tg('c_snd',CFG.snd)+'</div>'+
+    '<div class="row"><span><b>알림음 (삐—)</b><small>미디어 음량으로 울림 · 음량 버튼으로 크기 조절</small></span>'+tg('c_snd',CFG.snd)+'</div>'+
     '<div class="sub"><b>알림 거리</b> <small style="color:#777">(여러 개 선택 가능)</small><div class="chips">'+STEP_OPTS.map(m=>'<label><input type="checkbox" name="c_d" value="'+m+'"'+(CFG.d.includes(m)?' checked':'')+'>'+stepTxt(m)+' 앞</label>').join('')+'</div></div>'+
     '</div><button class="ab" id="c_test">알림 시험해 보기</button>'+
     (app&&!newApp?'<div class="note">이 앱은 예전 버전(1.0)이라 <b>화면이 꺼졌을 때의 알림</b>에는 설정이 적용되지 않습니다. 새 버전(1.1) APK를 설치하세요.</div>':
@@ -582,7 +583,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-01i';
+const PAGE_VER='2026-12-02a';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
