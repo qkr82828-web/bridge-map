@@ -55,6 +55,7 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 #gp .nx b{font-size:14px}#gp .nx small{display:block;color:#666;font-size:11.5px}
 #gp .dist{font:700 18px/1 sans-serif;color:#1f4e79;text-align:right;white-space:nowrap}#gp .dist small{font-weight:400;color:#a04000;font-size:11px;margin-top:3px}
 #gp .nx2{font-size:12px;color:#555;margin-top:5px;border-top:1px dashed #ddd;padding-top:5px;cursor:pointer}
+#gp .nx2.prog{border-top:0;padding-top:3px;font-size:15px;font-weight:700;color:#1c1c1c;line-height:1.45}   /* 묶음 안 진행: 통과 중 → 다음 교량 */
 #gp .warn{margin-top:6px;font-size:12px;color:#8a3b00;background:#fff4e5;border-radius:4px;padding:5px 7px}
 #gp .warn button{margin-left:6px;border:0;background:#1f4e79;color:#fff;border-radius:4px;padding:4px 8px;font:inherit;cursor:pointer}
 #gp .nx.near .dist{color:#c0392b}
@@ -583,7 +584,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-03a';
+const PAGE_VER='2026-12-03b';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -646,7 +647,7 @@ function panel(ll,acc,spd){
   let wrongDir=false;
   if(onR&&hist.length>=5&&hist.every(h=>h.on)){const ds=hist[hist.length-1].s-hist[0].s;if(ds<-250)wrongDir=true}
   const list=bs(dir).filter(x=>showAll||x.r.sv);
-  let h='<div class="r1"><span>GPS 정확도 ±'+Math.round(acc)+' m</span><span>'+(spd!=null&&!isNaN(spd)?Math.round(spd*3.6)+' km/h':'')+'</span><span>'+esc(dir)+'방향</span></div>';
+  let h='<div class="r1"><span>GPS 정확도 ±'+Math.round(acc)+' m</span><span>'+(spd!=null&&!isNaN(spd)?Math.round(spd*3.6)+' km/h':'')+'</span><span>'+esc(RT[dir].dn||dir+'방향')+'</span></div>';
   if(onR){
     // 측정 단위 = 400m 묶음(2개 이상) 또는 단독 교량. 묶음 구간 [s0,s1] 기준으로 다음/측정 중/방금 지남 판단
     const U=groups(dir),eta=d=>spd>3?' · 약 '+Math.max(1,Math.round(d/spd/60))+'분':'';
@@ -658,21 +659,18 @@ function panel(ll,acc,spd){
       if(n1.id){
         const rem=n1.m.filter(x=>x.s1>me.s);
         h+='<div class="nx'+(near||inside?' near':'')+'" data-g="'+n1.id+'"><span class="gb">'+n1.id+'</span><span><b>'+(inside?'측정 중 · ':'다음 ')+'묶음 '+n1.id+' · 교량 '+n1.m.length+'개</b><small>'+esc(grpNames(n1))+' · 구간 '+fmtD(n1.s1-n1.s0)+(inside?'':eta(d1))+'</small></span><span class="dist">'+(inside?'남은 '+rem.length+'개':fmtD(d1))+'</span></div>';
-        h+='<div class="nx2" style="border-top:0;padding-top:2px">'+n1.m.map(x=>{const dd=x.s0-me.s,done=x.s1<=me.s;return '<span style="white-space:nowrap;'+(done?'color:#aaa;text-decoration:line-through':'')+'">'+NUM(x.r)+'.'+esc(nmS(x.r.name))+(done?'':' '+(dd<=30?'통과 중':fmtD(dd)))+'</span>'}).join(' → ')+'</div>';
+        h+='<div class="nx2 prog">'+n1.m.map(x=>{const dd=x.s0-me.s,done=x.s1<=me.s;return '<span style="white-space:nowrap;'+(done?'color:#aaa;text-decoration:line-through':'')+'">'+NUM(x.r)+'.'+esc(nmS(x.r.name))+(done?'':' '+(dd<=30?'통과 중':fmtD(dd)))+'</span>'}).join(' → ')+'</div>';
       }else{
         const r=n1.m[0].r,dd=Math.max(0,n1.m[0].s0-me.s);   // 교량 시작점까지
         h+='<div class="nx'+(near?' near':'')+'" data-no="'+r.no+'"><span class="n" style="background:'+col(r.jt)+'">'+NUM(r)+'</span><span><b>'+esc(r.name)+'</b><small>다음 교량(단독) · '+esc(r.jt)+' · '+r.len+'m · '+(r.pk??r.km)+'km'+eta(dd)+'</small></span><span class="dist">'+(dd<30?'통과 중':fmtD(dd))+(r.rt?'<small>놓치면 +'+r.rt.t+'km</small>':'')+'</span></div>';
       }
-      if(n2)h+='<div class="nx2" '+(n2.id?'data-g="'+n2.id+'"':'data-no="'+n2.m[0].r.no+'"')+'>그다음: '+esc(uName(n2))+' · '+fmtD(n2.s0-me.s)+'</div>';
+      if(n2)h+='<div class="nx2" '+(n2.id?'data-g="'+n2.id+'"':'data-no="'+n2.m[0].r.no+'"')+'>다음 노선: '+esc(uName(n2))+' · '+fmtD(n2.s0-me.s)+'</div>';
       const key=dir+(n1.id||n1.m[0].r.no);
       // 설정한 거리(예: 1km·300m) 앞에서 한 번씩 알림. 가장 가까운 단계 하나만, 더 먼 단계는 건너뜀 처리
       if(!inside&&CFG.on){const st=[...CFG.d].sort((a,b)=>a-b),k=st.findIndex(m=>d1<=m);
         if(d1>st[st.length-1]+500)st.forEach(m=>delete buzzed[key+'_'+m]);   // 회차해서 다시 오면 또 알림
         if(k>=0&&!buzzed[key+'_'+st[k]]){st.slice(k).forEach(m=>buzzed[key+'_'+m]=1);buzz(stepTxt(st[k])+' 앞 · '+uName(n1)+' ('+fmtD(d1)+')')}}
     }else h+='<div class="nx2">이 방향으로 남은 조사 교량이 없습니다.</div>';
-    // 방금 지나친 단위(끝난 지 5km 이내) → 카카오맵 회차 길안내 (묶음이면 묶음 전체 재측정)
-    const pv=U.filter(g=>me.s-g.s1>=30&&me.s-g.s1<5000).pop();
-    if(pv)h+='<div class="nx2">방금 지남: '+esc(uName(pv))+' · '+fmtD(me.s-pv.s1)+' 전<button class="kk" onclick="'+(pv.id?'kakaoGoGrp(\''+pv.id+'\')':'kakaoGo('+pv.m[0].r.no+')')+'">놓쳤으면 카카오맵 회차 길안내'+(pv.id?' (묶음 '+pv.id+' 전체)':pv.m[0].r.rt?' (+'+pv.m[0].r.rt.t+'km)':'')+'</button></div>';
     if(wrongDir&&!RT[dir].gen){const o=dir==='대전'?'당진':'대전';h+='<div class="warn">진행방향이 <b>'+o+'방향</b>으로 보입니다.<button id="gsw">'+o+'방향으로 전환</button></div>'}
   }else{
     let nb=null,nd=1e12;list.forEach(x=>{const d=hav(ll,[x.r.lat,x.r.lng]);if(d<nd){nd=d;nb=x}});
