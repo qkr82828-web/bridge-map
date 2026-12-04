@@ -596,7 +596,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-04d';
+const PAGE_VER='2026-12-04e';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -999,7 +999,11 @@ async function gas(body){if(!GAS_URL)throw new Error('저장 서버가 아직 �
 function saveDraft(R){const dr=JSON.parse(lsGet('draftRoutes')||'[]').filter(x=>x.id!==R.id);dr.push(R);try{lsSet('draftRoutes',JSON.stringify(dr))}catch(e){}}
 function dropDraft(id){lsSet('draftRoutes',JSON.stringify(JSON.parse(lsGet('draftRoutes')||'[]').filter(x=>x.id!==id)))}
 async function saveToSite(R,log){const rr={...R};delete rr.draft;
-  if(!rr.ord){const old=(USER.routes||[]).find(x=>x.id===R.id);if(old&&old.ord)rr.ord=old.ord}   // 노선을 다시 만들어 저장해도 팀이 정한 순서는 유지await gas({op:'save',route:rr});
+  // 노선을 다시 만들어 저장해도 팀이 정한 순서는 유지
+  if(!rr.ord){const old=(USER.routes||[]).find(x=>x.id===R.id);if(old&&old.ord)rr.ord=old.ord}
+  const j=await gas({op:'save',route:rr});
+  // 저장 확인: 서버 답에 이 노선이 방금 시각으로 들어 있어야 성공
+  const sv=(j.routes||[]).find(x=>x.id===R.id);if(!sv||!sv.saved||Date.now()-Date.parse(sv.saved)>10*60*1000)throw new Error('저장 서버에 반영되지 않았습니다. 잠시 뒤 다시 시도하세요.');
   dropDraft(R.id);R.draft=0;addRoute(R);log('사이트에 저장했습니다. 다른 기기에서는 새로고침하면 보입니다.')}
 async function deleteFromSite(id,log){await gas({op:'delete',id});removeRoute(id);log('사이트에서 삭제했습니다.')}
 function addUI(){
