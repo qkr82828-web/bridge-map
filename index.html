@@ -131,6 +131,18 @@ body.measuring #atoast{top:60px}
 /* 노선·방향 선택 드롭다운 */
 .dsel{display:block;width:100%;margin:0 0 8px;padding:9px 38px 9px 14px;border:2px solid #5aa0e0;border-radius:22px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23333' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;font:600 14px/1.3 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1c1c1c;-webkit-appearance:none;appearance:none;cursor:pointer}
 .dsel:focus{outline:none;box-shadow:0 0 0 3px rgba(90,160,224,.25)}
+#q{display:none!important}
+.dwrap{position:relative}.dcover{position:absolute;left:0;right:0;top:0;bottom:8px;cursor:pointer}
+#dpk{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.35);display:none;justify-content:center;align-items:flex-start;padding:56px 8px 8px}
+#dpk .pk{background:#fff;width:100%;max-width:460px;max-height:calc(100vh - 72px);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.3);display:flex;flex-direction:column;overflow:hidden;font:14px/1.4 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+#dpk .pkh{display:flex;gap:6px;padding:10px;border-bottom:1px solid #e5e5e5}
+#dpk input{flex:1;min-width:0;padding:9px 12px;border:2px solid #5aa0e0;border-radius:20px;font:inherit;font-size:16px;outline:none}
+#dpk .pkx{border:0;background:#eee;border-radius:20px;padding:0 14px;font:inherit;cursor:pointer}
+#dpk .pkl{overflow-y:auto;padding:4px 0 8px}
+#dpk .pkg{padding:8px 14px 2px;font-weight:700;color:#1c1c1c}
+#dpk .pki{padding:7px 14px 7px 28px;cursor:pointer;color:#333}
+#dpk .pki:hover{background:#eef5fc}#dpk .pki.on{background:#6b6b6b;color:#fff}
+#dpk .pkn{padding:16px;color:#888;text-align:center}
 /* 노선 추가 탭 */
 .addb h3{margin:14px 0 6px}.addb .hint{font-size:12px;color:#666;margin:0 0 6px}
 .addb input[type=file],.addb input[type=password]{display:block;width:100%;margin:4px 0 6px;font:inherit;font-size:13px;padding:6px;border:1px solid #ccc;border-radius:6px;box-sizing:border-box}
@@ -361,6 +373,21 @@ $('body').addEventListener('click',e=>{
 $('dirSel').addEventListener('change',()=>{dir=$('dirSel').value||null;try{localStorage.setItem('dir',dir)}catch(e){}setTitle();$('q').value='';draw();if(tab==='info')info()});
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.t;document.body.classList.toggle('editing',EDIT&&tab==='list');[...$('tabs').children].forEach(x=>x.classList.toggle('on',x===b));$('lhd').style.display=tab==='list'?'':'none';if(tab==='info'){$('det').style.display='none';info();$('body').scrollTop=0}else if(tab==='add'){$('det').style.display='none';addUI();$('body').scrollTop=0}else draw()};
 $('q').addEventListener('input',draw);
+// 노선 선택: 눌렀을 때 검색창이 있는 목록을 띄움 (휴대폰 기본 선택창 대신)
+(function(){const s=$('dirSel'),w=document.createElement('div');w.className='dwrap';s.parentNode.insertBefore(w,s);w.appendChild(s);
+  const cv=document.createElement('div');cv.className='dcover';cv.setAttribute('role','button');cv.setAttribute('aria-label','노선·방향 고르기');w.appendChild(cv);
+  const pk=document.createElement('div');pk.id='dpk';pk.innerHTML='<div class="pk"><div class="pkh"><input id="dpq" type="search" placeholder="노선명 검색 (예: 경부, 중앙)" autocomplete="off"><button class="pkx" id="dpx">닫기</button></div><div class="pkl" id="dpl"></div></div>';document.body.appendChild(pk);
+  const nz=x=>String(x||'').replace(/\s/g,'').toLowerCase();
+  const list=()=>{const q=nz($('dpq').value);let h='',n=0;
+    [...s.querySelectorAll('optgroup')].forEach(og=>{const gm=nz(og.label).includes(q);const its=[...og.children].filter(o=>!q||gm||nz(o.textContent).includes(q));if(!its.length)return;
+      h+='<div class="pkg">'+esc(og.label)+'</div>'+its.map(o=>{n++;return '<div class="pki'+(o.value===dir?' on':'')+'" data-v="'+esc(o.value)+'">'+esc(o.textContent)+'</div>'}).join('')});
+    $('dpl').innerHTML=n?h:'<div class="pkn">'+(s.querySelector('optgroup')?'찾는 노선이 없습니다':'노선 불러오는 중…')+'</div>';
+    $('dpl').querySelectorAll('.pki').forEach(el=>el.onclick=()=>{close();if(el.dataset.v!==dir){s.value=el.dataset.v;s.dispatchEvent(new Event('change'))}})};
+  const close=()=>{pk.style.display='none'};
+  const open=()=>{$('dpq').value='';list();pk.style.display='flex';const on=$('dpl').querySelector('.on');if(on)on.scrollIntoView({block:'center'});if(!(window.matchMedia&&matchMedia('(pointer:coarse)').matches))$('dpq').focus()};
+  cv.onclick=open;$('dpq').oninput=list;$('dpx').onclick=close;pk.onclick=e=>{if(e.target===pk)close()};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pk.style.display==='flex')close()});
+  $('dpq').addEventListener('keydown',e=>{if(e.key==='Enter'){const a=$('dpl').querySelector('.pki');if(a)a.click()}})})();
 $('numsw').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b||b.dataset.m===numMode)return;numMode=b.dataset.m;try{localStorage.setItem('numMode',numMode)}catch(x){}
   const c=map.getCenter(),z=map.getZoom();draw();map.setView(c,z,{animate:false});if(typeof last!=='undefined'&&last)panel(last.ll,last.acc,last.spd)});
 
@@ -607,7 +634,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-04i';
+const PAGE_VER='2026-12-04j';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -774,7 +801,12 @@ function addRoute(R){
   const sel=$('dirSel');let og=[...sel.querySelectorAll('optgroup')].find(o=>o.label===R.route);if(!og){og=document.createElement('optgroup');og.label=R.route;sel.appendChild(og)}
   let op=sel.querySelector('option[value="'+id+'"]');if(!op){op=document.createElement('option');op.value=id;og.appendChild(op)}
   op.textContent=R.route+' · '+R.dn+(R.draft?' (이 기기만)':'');
+  sortSel();
 }
+// 노선 목록 가나다순 (노선 묶음 → 그 안의 방향)
+function sortSel(){const sel=$('dirSel'),cmp=(a,b)=>a.localeCompare(b,'ko');
+  [...sel.querySelectorAll('optgroup')].sort((a,b)=>cmp(a.label,b.label)).forEach(og=>{[...og.children].sort((a,b)=>cmp(a.textContent,b.textContent)).forEach(o=>og.appendChild(o));sel.appendChild(og)});
+  if(dir&&sel.value!==dir)sel.value=dir}
 function removeRoute(id){delete D[id];delete lines[id];delete ICS[id];delete RT[id];const op=$('dirSel').querySelector('option[value="'+id+'"]');if(op){const og=op.parentNode;op.remove();if(og.tagName==='OPTGROUP'&&!og.children.length)og.remove()}
   if(dir===id){dir=firstVis();setTitle();draw()}}
 // 저장 서버 응답이 느려서(5~10초) 마지막으로 받은 노선을 이 기기에 기억해 두고 열자마자 먼저 보여 줌 → 서버 응답이 오면 바뀐 것만 갱신
