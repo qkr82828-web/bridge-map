@@ -607,7 +607,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-04g';
+const PAGE_VER='2026-12-04h';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -845,7 +845,7 @@ function tableToBridges(rows){
   B.forEach(b=>{if(!b.fn)b.fn='폴더 '+b.f});
   // 노선·방향 점검: 파일 안 교량은 모두 같은 노선·같은 방향이어야 함 (방향 = 교량명 괄호, 예: 안산1교(당진))
   {const top=a=>{const c={};a.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]||''};
-    const dirOf=b=>(b.name.match(/\(([^()\d]+)\d*\)$/)||[])[1]||'';
+    const dirOf=b=>(b.name.match(/\(([^()\d,]+)[\d,]*\)$/)||[])[1]||'';
     const mR=top(B.filter(b=>!b.added).map(b=>b.route)),mD=top(B.map(dirOf));
     const badR=B.filter(b=>!b.added&&b.route&&mR&&b.route.replace(/\s/g,'')!==mR.replace(/\s/g,''));
     const badD=B.filter(b=>{const d=dirOf(b);return d&&mD&&d!==mD});
