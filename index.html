@@ -113,6 +113,17 @@ body.editing #ttl,body.editing #q,body.editing #cnt,body.editing .lg,body.editin
 #simp button.on,#simp #simGo{background:#1f4e79;color:#fff}
 #simp input{width:56px;padding:3px;border:1px solid #bbb;border-radius:4px;font:inherit}#simp select{padding:2px;border:1px solid #bbb;border-radius:4px;font:inherit}
 #simInfo{color:#555;font-size:11.5px}
+/* 겹치는 교량 팝업 */
+#ovw{position:fixed;inset:0;z-index:4000;background:rgba(0,0,0,.35);display:none;align-items:flex-start;justify-content:center;padding:14px 12px}
+#ovw .ovc{width:100%;max-width:440px;max-height:80vh;overflow:auto;background:#fff;border-radius:12px;border-top:6px solid #c0392b;box-shadow:0 6px 24px rgba(0,0,0,.4);padding:14px 16px;font:14px/1.45 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#222;animation:ovin .25s ease-out}
+@keyframes ovin{from{transform:translateY(-30px);opacity:0}}
+#ovw .ovh{font-size:17px;font-weight:800;color:#c0392b;display:flex;justify-content:space-between;align-items:center}
+#ovw .ovh span{background:#c0392b;color:#fff;border-radius:12px;padding:2px 10px;font-size:13px}
+#ovw p{margin:6px 0 8px;color:#555;font-size:13px}
+#ovw ol{margin:0;padding-left:22px}
+#ovw li{padding:7px 4px;border-bottom:1px solid #eee;cursor:pointer}#ovw li:hover{background:#fff4f2}
+#ovw li small{display:block;color:#c0392b;font-size:12px}
+#ovw .ovb{display:flex;justify-content:flex-end;gap:6px;margin-top:10px}
 #mbar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1050;background:#d0021b;color:#fff;font:800 17px/1.3 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;padding:9px 18px;border-radius:22px;border:2px solid #fff;box-shadow:0 2px 12px rgba(0,0,0,.4);display:none;white-space:nowrap;max-width:62%;overflow:hidden;text-overflow:ellipsis;pointer-events:none;animation:mblink 1.2s ease-in-out infinite}
 @keyframes mblink{50%{background:#ff4d4d}}
 body.measuring #atoast{top:60px}
@@ -596,7 +607,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-04f';
+const PAGE_VER='2026-12-04g';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -832,10 +843,35 @@ function tableToBridges(rows){
   if(B.some(b=>b.f!=null))B.sort((a,b)=>(a.f??1e9)-(b.f??1e9)||(a.ti??0)-(b.ti??0)||sg*((a.km??0)-(b.km??0)));
   else{B.sort((a,b)=>sg*(a.km-b.km));let f=0,endM=-1e9;B.forEach(b=>{const a1=sg*b.km*1000-(sg<0?b.len:0);if(a1-endM>400)f++;b.f=f;b.fn=b.fn||('묶음 '+f);endM=Math.max(endM,a1+b.len)})}  // 폴더 없으면 400m 규칙
   B.forEach(b=>{if(!b.fn)b.fn='폴더 '+b.f});
+  // 노선·방향 점검: 파일 안 교량은 모두 같은 노선·같은 방향이어야 함 (방향 = 교량명 괄호, 예: 안산1교(당진))
+  {const top=a=>{const c={};a.filter(Boolean).forEach(v=>c[v]=(c[v]||0)+1);return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]||''};
+    const dirOf=b=>(b.name.match(/\(([^()\d]+)\d*\)$/)||[])[1]||'';
+    const mR=top(B.filter(b=>!b.added).map(b=>b.route)),mD=top(B.map(dirOf));
+    const badR=B.filter(b=>!b.added&&b.route&&mR&&b.route.replace(/\s/g,'')!==mR.replace(/\s/g,''));
+    const badD=B.filter(b=>{const d=dirOf(b);return d&&mD&&d!==mD});
+    const badC=B.filter(b=>!b.added&&b.dirN&&dirOf(b)&&b.dirN!==dirOf(b));
+    if(badR.length)W.push('노선이 다른 행 '+badR.length+'개: '+badR.slice(0,4).map(b=>b.name+'('+b.route+')').join(', ')+' — 이 파일 노선은 '+mR);
+    if(badD.length)W.push('방향이 다른 교량 '+badD.length+'개: '+badD.slice(0,4).map(b=>b.name).join(', ')+' — 이 파일 방향은 '+mD);
+    if(badC.length)W.push('교량명 괄호와 "방향" 열이 다른 행 '+badC.length+'개: '+badC.slice(0,4).map(b=>b.name+'/'+b.dirN).join(', '))}
   B.sign=sg;B.warn=W;B.route=(B.find(b=>b.route)||{}).route||'';
   return B;
 }
 let COORDS=null,JOINTS=null;
+/* 겹치는 교량 팝업: 노선을 만든 뒤 위치가 겹치는 교량이 있으면 화면 위쪽에 띄움. 항목을 누르면 그 위치로 지도 이동 */
+const OVL=[];
+function overlapPopup(list,rid){
+  let w=$('ovw');if(!w){w=document.createElement('div');w.id='ovw';document.body.appendChild(w)}
+  w.innerHTML='<div class="ovc"><div class="ovh">⚠ 겹치는 교량이 있습니다 <span>'+list.length+'쌍</span></div>'+
+    '<p>아래 교량들은 지도에서 위치가 서로 겹칩니다. 저장하기 전에 위치를 확인하세요.</p><ol>'+
+    list.map((o,i)=>'<li data-i="'+i+'"><b>'+esc(o.a)+'</b> ↔ <b>'+esc(o.b)+'</b><small>'+o.m+' m 겹침 · 눌러서 지도에서 보기</small></li>').join('')+
+    '</ol><div class="ovb"><button class="ab2" id="ovClose">닫기</button><button class="ab" id="ovGo">첫 번째 위치 보기</button></div></div>';
+  w.style.display='flex';
+  const go=i=>{const o=list[i];if(!o)return;w.style.display='none';
+    if(rid&&dir!==rid&&D[rid]){$('dirSel').value=rid;$('dirSel').dispatchEvent(new Event('change'))}
+    $('tabs').querySelector('[data-t="list"]').click();setTimeout(()=>{map.setView(o.pt,17);if(isPhone&&isPhone())setMH(window.innerHeight*.6)},50)};
+  w.querySelectorAll('li[data-i]').forEach(li=>li.onclick=()=>go(+li.dataset.i));
+  $('ovGo').onclick=()=>go(0);$('ovClose').onclick=()=>w.style.display='none';
+}
 async function jointsIndex(){if(JOINTS)return JOINTS;const j=await (await fetch('joints.json')).json();const m={};j.rows.forEach(r=>{(m[r[0]]=m[r[0]]||[]).push(r)});return JOINTS=m}
 async function coordsIndex(){if(COORDS)return COORDS;const j=await (await fetch('coords.json')).json();const m={};j.rows.forEach(r=>{(m[r[0]]=m[r[0]]||[]).push(r)});return COORDS=m}
 // OpenStreetMap(Overpass) 서버 여러 곳에 동시에 묻고 가장 먼저 온 답을 씀 (한 곳이 죽어 있어도 멈추지 않게)
@@ -864,7 +900,11 @@ async function buildRoute(B,srcName,log){
   try{const JX=await jointsIndex(),rn=s=>String(s||'').replace(/\s/g,'');let nF=0,nJ=0;const fix=[],keep=[];
     const byR={};B.forEach(b=>(JX[b.name]||[]).forEach(j=>byR[j[1]]=(byR[j[1]]||0)+1));const top=Object.keys(byR).sort((a,b)=>byR[b]-byR[a])[0];
     const sg0=B.sign||1,fileKm=B.map(b=>b.km);
-    B.forEach((b,i)=>{const L=JX[b.name];if(!L)return;const j=L.find(x=>rn(x[1])===rn(B.route))||L.find(x=>x[1]===top)||L[0];
+    // 교량 자료 고르기: 이름(방향 괄호 포함)이 같고 노선도 같은 것만. 노선이 다른 같은 이름 교량은 쓰지 않음
+    const otherR=[];
+    B.forEach((b,i)=>{const L=JX[b.name];if(!L)return;
+      let j=B.route?L.find(x=>rn(x[1])===rn(B.route)):L.find(x=>x[1]===top);
+      if(!j){if(L.length===1&&!B.route)j=L[0];else{otherR.push(b.name+'('+L.map(x=>x[1]).join('/')+')');return}}
       if(b.km==null){b.km=j[2];nF++}
       else if(Math.abs(b.km-j[2])>.3){
         const nb=(d)=>{for(let k=i+d;k>=0&&k<B.length;k+=d)if(fileKm[k]!=null)return fileKm[k];return null};const pk=nb(-1),nk=nb(1);
@@ -886,11 +926,15 @@ async function buildRoute(B,srcName,log){
       const nv=best!=null?best:lo;adj.push(b.name+' '+b.km+'→'+nv);b.km=nv});
     if(adj.length)log('⚠ 교량 자료 이정이 폴더 범위를 벗어나 고침: '+adj.join(', '));
     log('교량 자료에서 채움: 이정 '+nF+'개 · 신축이음 형식 '+nJ+'개');
+    if(otherR.length)log('⚠ 같은 이름 교량이 다른 노선에만 있어 쓰지 않음 '+otherR.length+'개: '+otherR.slice(0,5).join(', '));
     if(fix.length)log('⚠ 파일 이정이 조사명·순서와 맞지 않아 교량 자료 값으로 고침: '+fix.join(', '));
     if(keep.length)log('ⓘ 교량 자료와 이정이 다르지만 파일 값을 씀 '+keep.length+'개: '+keep.slice(0,6).join(', ')+(keep.length>6?' …':''))}catch(e){log('⚠ 교량 자료(joints.json)를 불러오지 못했습니다')}
   const sg=B.some(b=>b.f!=null)?kmSign(B):(B.sign||1);   // 채운 이정으로 진행방향 다시 판단
   const nj=B.filter(b=>!b.jt).length;if(nj)log('⚠ 신축이음 형식을 모르는 교량 '+nj+'개 → 회색(기타) 핀');
-  const idx=await coordsIndex();const hits=[];B.forEach(b=>{const r=idx[b.name];if(r){if(!b.len&&r[0][5])b.len=+r[0][5];b.cp=[r[0][3],r[0][4]];hits.push({b,r:r[0]})}});
+  // 좌표 자료: 같은 이름이 여러 노선에 있으면, 이 파일 교량들이 가장 많이 속한 노선(고속국도) 것만 씀
+  const idx=await coordsIndex();const rc={};B.forEach(b=>{const L=idx[b.name];if(L)new Set(L.map(r=>r[1])).forEach(rd=>rc[rd]=(rc[rd]||0)+1)});
+  const road0=Object.keys(rc).sort((a,b)=>rc[b]-rc[a])[0];
+  const hits=[];B.forEach(b=>{const L=idx[b.name];if(!L)return;const r=L.find(x=>x[1]===road0);if(!r)return;if(!b.len&&r[5])b.len=+r[5];b.cp=[r[3],r[4]];hits.push({b,r})});
   const nol=B.filter(b=>!b.len);if(nol.length)log('⚠ 교장을 모르는 교량 '+nol.length+'개: '+nol.slice(0,5).map(b=>b.name).join(', ')+' → 30m로 가정');nol.forEach(b=>b.len=30);
   if(hits.length<2)throw new Error('좌표 자료(getBrdgListAll)에서 교량명을 거의 찾지 못했습니다. 교량명 표기(예: 청북IC교(제천))를 확인하세요.');
   const cnt={};hits.forEach(h=>{cnt[h.r[1]]=(cnt[h.r[1]]||0)+1});const road=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
@@ -979,6 +1023,7 @@ async function buildRoute(B,srcName,log){
     if(fixed.length)log('폴더 순서·400m 규칙으로 위치를 바로잡은 교량 '+fixed.length+'개: '+fixed.slice(0,6).join(', ')+(fixed.length>6?' …':''));
     // 최종 점검: 서로 겹치는 교량(이름만 다른 쌍둥이 교량 제외)
     const S=[...out].sort((a,b)=>a.s0-b.s0),ov=[];for(let i=1;i<S.length;i++){const p=S[i-1],x=S[i];if(p.s1-x.s0>5&&nmS(p.name)!==nmS(x.name))ov.push(p.name+' ↔ '+x.name)}
+    OVL.length=0;for(let i=1;i<S.length;i++){const p=S[i-1],x=S[i],o=p.s1-x.s0;if(o>5&&nmS(p.name)!==nmS(x.name))OVL.push({a:p.name,b:x.name,m:Math.round(Math.min(o,x.s1-x.s0)),pt:M.at((x.s0+Math.min(p.s1,x.s1))/2)})}
     if(ov.length)log('⚠ 위치가 겹치는 교량 '+ov.length+'쌍 — 확인 필요: '+ov.join(', '))}
   // 이정이 없던 교량: 노선 위치에서 이정 역산
   const inv=(anc2.length>=2?anc2:anc).map(a=>[a[1],a[0]]).sort((a,b)=>a[0]-b[0]);
@@ -1020,6 +1065,7 @@ function addUI(){
   $('ago').onclick=async()=>{const f=$('af').files[0];if(!f){log('파일을 먼저 고르세요.');return}$('ago').disabled=true;$('alog').textContent='';$('ares').innerHTML='';
     try{log('파일 읽는 중: '+f.name);const B=tableToBridges(await readTable(f));log('교량 '+B.length+'개 · 폴더 '+new Set(B.map(b=>b.f)).size+'개');
       const R=await buildRoute(B,f.name,log);R.draft=1;LAST=R;saveDraft(R);addRoute(R);
+      if(OVL.length)overlapPopup(OVL.slice(),R.id);   // 겹치는 교량이 있으면 팝업
       $('ares').innerHTML='<div class="arow"><b>'+esc(R.route+' · '+R.dn)+'</b></div><button class="ab" id="aview">지도에서 보기</button><button class="ab" id="asave">사이트에 저장</button>';
       $('aview').onclick=()=>{$('dirSel').value=R.id;$('dirSel').dispatchEvent(new Event('change'));$('tabs').querySelector('[data-t="list"]').click()};
       $('asave').onclick=async()=>{try{await saveToSite(R,log)}catch(e){log('⚠ '+e.message)}};
@@ -1033,7 +1079,7 @@ function addUI(){
 loadCachedRoutes();   // 이 기기에 기억된 노선을 먼저 보여 줌
 try{const sd=localStorage.getItem('dir');if(vis(sd))dir=sd;else if(!dir)dir=firstVis()}catch(e){}
 setTitle();draw();
-if(TEST)window.__rb={readTable,tableToBridges,buildRoute,addRoute,saveToSite,deleteFromSite,loadUserRoutes,addUI,PJ,appTargets,USER:()=>USER,onPos,ptAt,groups,dir:()=>dir,CFG:()=>CFG};
+if(TEST)window.__rb={readTable,tableToBridges,buildRoute,addRoute,saveToSite,deleteFromSite,loadUserRoutes,addUI,PJ,appTargets,USER:()=>USER,onPos,ptAt,groups,dir:()=>dir,CFG:()=>CFG,overlapPopup,OVL:()=>OVL};
 loadUserRoutes().then(()=>{const sd=lsGet('dir');const nd=vis(sd)?sd:(vis(dir)?dir:firstVis());
   if(nd!==dir){dir=nd;setTitle();if(tab==='list')draw();else if(tab==='info')info()}
   else if(dir&&CHANGED.has(dir)){const c=map.getCenter(),z=map.getZoom(),wasFirst=!Object.keys(CACHED).length;setTitle();if(tab==='list'){draw();if(!wasFirst)map.setView(c,z,{animate:false})}else if(tab==='info')info();if(gWatch!=null)appTargets()}   // 보고 있던 노선이 바뀌었으면 화면 위치 그대로 갱신
