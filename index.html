@@ -107,6 +107,11 @@ body.editing #ttl,body.editing #q,body.editing #cnt,body.editing .lg,body.editin
 #cfg .dis{opacity:.4;pointer-events:none}
 #cfg .note{font-size:11.5px;color:#8a3b00;background:#fff4e5;border-radius:6px;padding:6px 8px;margin-top:10px}
 #cfg .ab{margin-top:10px}
+#simp{position:absolute;left:58px;bottom:auto;top:66px;z-index:1000;background:rgba(255,255,255,.97);border:2px solid #1f4e79;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.3);padding:6px 9px;font:12.5px/1.4 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center;max-width:calc(100% - 130px)}
+#simp button{border:1.5px solid #1f4e79;background:#fff;color:#1f4e79;border-radius:6px;padding:4px 9px;font:700 12.5px inherit;font-family:inherit;cursor:pointer}
+#simp button.on,#simp #simGo{background:#1f4e79;color:#fff}
+#simp input{width:56px;padding:3px;border:1px solid #bbb;border-radius:4px;font:inherit}#simp select{padding:2px;border:1px solid #bbb;border-radius:4px;font:inherit}
+#simInfo{color:#555;font-size:11.5px}
 #mbar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1050;background:#d0021b;color:#fff;font:800 17px/1.3 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;padding:9px 18px;border-radius:22px;border:2px solid #fff;box-shadow:0 2px 12px rgba(0,0,0,.4);display:none;white-space:nowrap;max-width:62%;overflow:hidden;text-overflow:ellipsis;pointer-events:none;animation:mblink 1.2s ease-in-out infinite}
 @keyframes mblink{50%{background:#ff4d4d}}
 body.measuring #atoast{top:60px}
@@ -590,17 +595,46 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-03c';
+const PAGE_VER='2026-12-04a';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
 if(TEST){
+  /* 주행 시뮬레이터: [시작점 지정] → 지도에서 노선 위를 누름 → 속도(km/h)·배속 정하고 [▶ 주행] → 노선을 따라 그 속도로 달림 */
+  const SIM={s:null,run:null,pick:false,last:0};
+  const sp=L.DomUtil.create('div','',map.getContainer());sp.id='simp';
+  sp.innerHTML='<b>🚗 주행 테스트</b><button id="simPick">시작점 지정</button>'+
+    '<label>속도 <input id="simV" type="number" min="5" max="200" step="5" value="80"> km/h</label>'+
+    '<label>배속 <select id="simX"><option value="1">1×</option><option value="2">2×</option><option value="5" selected>5×</option><option value="10">10×</option><option value="30">30×</option></select></label>'+
+    '<button id="simGo">▶ 주행</button><span id="simInfo">시작점을 정하세요</span>';
+  L.DomEvent.disableClickPropagation(sp);L.DomEvent.disableScrollPropagation(sp);
+  const $s=id=>sp.querySelector('#'+id);
+  const info=t=>$s('simInfo').textContent=t;
+  const C=()=>cum(dir),LEN=()=>{const c=C();return c[c.length-1]};
+  const put=(s,v)=>{if(!dir)return;s=Math.max(0,Math.min(LEN(),s));SIM.s=s;const p=ptAt(dir,s),q=ptAt(dir,Math.min(LEN(),s+15));
+    const hd=(Math.atan2((q[1]-p[1])*Math.cos(p[0]*Math.PI/180),q[0]-p[0])*180/Math.PI+360)%360;
+    if(gWatch==null){gWatch='test';bG.classList.add('on')}
+    onPos({coords:{latitude:+p[0],longitude:+p[1],accuracy:5,speed:v,heading:hd},timestamp:Date.now()});
+    info('노선 '+(s/1000).toFixed(2)+' / '+(LEN()/1000).toFixed(1)+' km 지점')};
+  const stop=()=>{if(SIM.run){clearInterval(SIM.run);SIM.run=null}$s('simGo').textContent='▶ 주행'};
+  $s('simPick').onclick=()=>{SIM.pick=!SIM.pick;$s('simPick').classList.toggle('on',SIM.pick);if(SIM.pick){stop();info('지도에서 노선 위를 누르세요')}};
+  $s('simGo').onclick=()=>{if(SIM.run){stop();return}if(!dir){info('노선을 먼저 고르세요');return}
+    if(SIM.s==null){info('먼저 [시작점 지정]을 누르고 지도를 누르세요');return}
+    follow=true;bF.classList.add('on');$s('simGo').textContent='⏸ 정지';SIM.last=Date.now();
+    SIM.run=setInterval(()=>{if(gWatch==null){stop();return}const now=Date.now(),dt=(now-SIM.last)/1000;SIM.last=now;
+      const v=Math.max(1,+$s('simV').value||80)/3.6,x=+$s('simX').value||1;put(SIM.s+v*dt*x,v);
+      if(SIM.s>=LEN()-1){stop();info('노선 끝에 도착')}},500)};
+  // 지도 누르기: 시작점 지정 중이면 시작점, 주행 중이면 그 지점으로 이동, 아니면 그 지점을 내 위치로
   map.on('click',e=>{
     if(gWatch==null){gWatch='test';bG.classList.add('on')}
-    const sp=parseFloat((last&&last.spd)||25);
-    onPos({coords:{latitude:e.latlng.lat,longitude:e.latlng.lng,accuracy:5,speed:sp,heading:null},timestamp:Date.now()});
+    const v=Math.max(1,+$s('simV').value||80)/3.6;
+    if(SIM.pick||SIM.run){if(!dir)return;const m=snap(dir,[e.latlng.lat,e.latlng.lng]);if(m.d>2000){info('노선에서 너무 멉니다 — 노선 가까이를 누르세요');return}
+      SIM.pick=false;$s('simPick').classList.remove('on');put(m.s,v);if(!SIM.run)info('시작점: 노선 '+(m.s/1000).toFixed(2)+' km 지점 — [▶ 주행]을 누르세요');return}
+    SIM.s=dir?snap(dir,[e.latlng.lat,e.latlng.lng]).s:null;
+    onPos({coords:{latitude:e.latlng.lat,longitude:e.latlng.lng,accuracy:5,speed:v,heading:null},timestamp:Date.now()});
   });
-  setTimeout(()=>{gp.style.display='block';gp.innerHTML='<div class="warn"><b>테스트 모드</b> — 지도를 누르면 그 지점을 내 위치(GPS)로 사용합니다. 노선을 따라 여러 번 누르면 주행하는 것처럼 동작합니다.</div>'},0);
+  $('dirSel').addEventListener('change',()=>{stop();SIM.s=null;info('시작점을 정하세요')});
+  setTimeout(()=>{gp.style.display='block';gp.innerHTML='<div class="warn"><b>테스트 모드</b> — 위 <b>🚗 주행 테스트</b>에서 [시작점 지정] → 지도의 노선 위를 누름 → 속도·배속을 정하고 [▶ 주행]. 지도를 그냥 누르면 그 지점이 내 위치가 됩니다.</div>'},0);
 }
 function gpsStart(){
   if(TEST){gWatch='test';bG.classList.add('on');gp.style.display='block';gp.innerHTML='<div class="warn"><b>테스트 모드</b> — 지도를 눌러 내 위치를 정하세요.</div>';return}
