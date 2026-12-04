@@ -596,7 +596,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-04e';
+const PAGE_VER='2026-12-04f';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -813,11 +813,13 @@ function tableToBridges(rows){
   // 조사명 형식 두 가지 모두 받음
   //   ① 05_79.39k_금강교_송원교        (번호_이정k_교량_교량)
   //   ② 5진위천교(제천)-해창철교(제천)  (번호 바로 뒤 교량명, 교량 사이 "-", 방향 괄호 포함)
+  //   ③ 03-86.52k-안산2교-안산1교      (구분을 모두 "-"로)
   if(C.fno<0&&C.fname>=0&&B.some(b=>/^\d+/.test(b.fn))){
     const fns=[...new Set(B.map(b=>b.fn))];
-    fns.forEach((fn,k)=>{const m=fn.match(/^(\d+)[_\s.]*(?:([\d.]+)k[_\s]*)?(.*)$/)||[],no=m[1]?+m[1]:null;if(no!==k+1)W.push('조사명 번호 확인: "'+fn+'" ('+(k+1)+'번째 폴더)');
+    fns.forEach((fn,k)=>{const m=fn.match(/^(\d+)[_\s.\-]*(?:([\d.]+)k[_\s\-]*)?(.*)$/)||[],no=m[1]?+m[1]:null;if(no!==k+1)W.push('조사명 번호 확인: "'+fn+'" ('+(k+1)+'번째 폴더)');
       const rs=B.filter(b=>b.fn===fn);rs.forEach(b=>{b.f=k+1;b.fkF=m[2]?+m[2]:null});   // fkF = 조사명의 폴더 시작 이정(있을 때)
-      const toks=(m[3]||'').replace(/\)\s*-\s*/g,')_').split('_').map(s=>s.trim()).filter(Boolean),fk=m[2]?+m[2]:null;
+      // 교량 사이 구분: _ 또는 -
+      const toks=(m[3]||'').split(/\s*[_\-]\s*/).map(s=>s.trim()).filter(Boolean),fk=m[2]?+m[2]:null;
       const suf=(rs.map(b=>(b.name.match(/(\([^()]+\))$/)||[])[1]).find(Boolean))||(rs[0].dirN?'('+rs[0].dirN+')':'');
       toks.forEach((t,ti)=>{const hasSuf=/\([^()]+\)$/.test(t),r=hasSuf?rs.find(b=>b.name===t):rs.find(b=>base(b.name)===t);
         if(r){r.ti=ti;if(ti===0)r.fk=fk;if(ti===0&&fk!=null&&r.km!=null&&Math.abs(r.km-fk)>.05)W.push('"'+r.name+'" 이정 '+r.km+' ≠ 조사명의 '+fk+'k ("'+fn+'")')}
