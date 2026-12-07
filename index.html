@@ -634,7 +634,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-04k';
+const PAGE_VER='2026-12-07a';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -1075,7 +1075,9 @@ async function buildRoute(B,srcName,log){
   const place=(f,w)=>{const used=new Set(taken);
     const out=res.map(r=>{let s0,s1,src,p=null;
       if(r.osm){[s0,s1]=r.osm;src=2}
-      else if(r.st&&M.snap(r.st).d<150){s0=M.snap(r.st).s;s1=r.en&&M.snap(r.en).d<150?M.snap(r.en).s:s0+r.len;if(s1<s0)[s0,s1]=[s1,s0];src=1}   // 파일의 시점·종점 좌표
+      // 파일 좌표는 이정 위치와 120m 안에서 맞을 때만 씀(교량 좌표 자료가 수백 m 어긋난 곳이 많음, 예: 경부선 금토교·보평육교).
+      //   OSM 교량명 기준점이 없어 좌표로 이정을 맞춘 경우(w≥500)와 이정이 없는 교량은 예전처럼 좌표를 씀
+      else if(r.st&&M.snap(r.st).d<150&&(r.km==null||w>=500||Math.abs(M.snap(r.st).s-f(K(r)))<=120)){s0=M.snap(r.st).s;s1=r.en&&M.snap(r.en).d<150?M.snap(r.en).s:s0+r.len;if(s1<s0)[s0,s1]=[s1,s0];src=1}   // 파일의 시점·종점 좌표
       else if(r.km==null){const c=r.cp?M.snap(r.cp):null;if(c&&c.d<1500){s0=c.s-r.len/2;s1=s0+r.len;src=0}else return {...r,lost:1}}   // 이정 없음 → 좌표 자료 위치
       else{p=f(K(r));s0=p;s1=p+r.len;src=0}
       return {...r,s0,s1,src,dP:p==null?999:s0-p,p}});
