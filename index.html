@@ -634,7 +634,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-07a';
+const PAGE_VER='2026-12-07b';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -1088,6 +1088,37 @@ async function buildRoute(B,srcName,log){
     return out};
   const o1=place(mkK(anc),win);let anc2=o1.filter(x=>x.km!=null&&!x.lost&&(x.src===2||(x.src===1&&Math.abs(x.dP)<=40))).map(x=>[K(x),x.s0]);anc2=tidy(anc2);
   let out=anc2.length>=2?place(mkK(anc2),80):o1;if(TEST)window.__dbg={anc,anc2,BR,M,res,o1,out};
+  // 순서 맞추기: 이정은 노선이 바뀐 구간(선형개량 등)에서 실제 거리와 수백 m 어긋나므로,
+  //   조사 교량 줄(진행 순서)과 OSM 교량 줄을 순서를 지키며 연장·위치로 한꺼번에 짝지음(조사 대상이 아닌 OSM 교량은 건너뜀)
+  if(BR.length>=2&&!nameMode){const S=out.filter(x=>!x.lost&&x.km!=null).sort((a,b)=>sg*(K(a)-K(b)));
+    const G=[];S.forEach(x=>{const g=G[G.length-1];if(g&&g[0].km===x.km&&nmS(g[0].name)===nmS(x.name))g.push(x);else G.push([x])});
+    const O=BR.slice().sort((a,b)=>a.s0-b.s0),n=G.length,m=O.length,so=.05,Cs=3;
+    const forced=G.map(g=>{const x=g.find(y=>y.src===2);return x?O.findIndex(o=>Math.abs(o.s0-x.s0)<1):-1});
+    const run=(P,sc)=>{const D=new Float64Array((n+1)*(m+1)),Bk=new Int8Array((n+1)*(m+1)),ix=(i,j)=>i*(m+1)+j;
+      for(let j=0;j<=m;j++){D[ix(0,j)]=j*so;Bk[ix(0,j)]=1}
+      for(let i=1;i<=n;i++){const g=G[i-1],len=g[0].len||30,fi=forced[i-1];D[ix(i,0)]=fi>=0?1e9:D[ix(i-1,0)]+Cs;Bk[ix(i,0)]=2;
+        for(let j=1;j<=m;j++){let best=D[ix(i,j-1)]+so,bk=1;const sk=D[ix(i-1,j)]+(fi>=0?1e9:Cs);if(sk<best){best=sk;bk=2}
+          const o=O[j-1];let mc=1e9;if(fi>=0){if(fi===j-1)mc=0}else{const lr=Math.abs((o.s1-o.s0)-len)/Math.max(10,len*.2),d=Math.abs(o.s0-P[i-1]);if(lr<=2&&d<=1500)mc=lr*lr*.5+(d/sc)*(d/sc)}
+          const mt=D[ix(i-1,j-1)]+mc;if(mt<best){best=mt;bk=3}D[ix(i,j)]=best;Bk[ix(i,j)]=bk}}
+      const mt=new Array(n).fill(-1);let i=n,j=m;while(i>0||j>0){const b=Bk[ix(i,j)];if(b===3){mt[i-1]=j-1;i--;j--}else if(b===2)i--;else j--}return mt};
+    const P0=G.map(g=>{const x=g[0];return x.src===0&&x.p!=null?x.p:x.s0});
+    const ancOf=mt=>tidy(mt.map((j,i)=>j>=0?[K(G[i][0]),O[j].s0]:null).filter(Boolean));
+    let mt=run(P0,600);const a1=ancOf(mt);
+    if(a1.length>=2){const f1=mkK(a1);mt=run(G.map(g=>f1(K(g[0]))),250)}
+    // 빈칸 채우기: 짝지은 교량 사이 구간 안에서만, 남은 조사 교량과 남은 OSM 교량을 연장 조건을 느슨하게 해 다시 짝지음
+    //   (작은 교량은 OSM에 그려진 길이가 조사 연장과 많이 다름, 예: 30m ↔ 61m)
+    {const a=ancOf(mt),fa=a.length>=2?mkK(a):null;if(fa){let i=0;while(i<n){if(mt[i]>=0||forced[i]>=0){i++;continue}let e=i;while(e<n&&mt[e]<0&&forced[e]<0)e++;
+        let jl=-1;for(let k=i-1;k>=0;k--)if(mt[k]>=0){jl=mt[k];break}let jr=m;for(let k=e;k<n;k++)if(mt[k]>=0){jr=mt[k];break}
+        const gi=[];for(let k=i;k<e;k++)gi.push(k);const oj=[];for(let k=jl+1;k<jr;k++)oj.push(k);
+        if(oj.length){const a2n=gi.length,b2n=oj.length,D=[],Bk=[];for(let p=0;p<=a2n;p++){D.push(new Array(b2n+1).fill(0));Bk.push(new Array(b2n+1).fill(0))}
+          for(let q=1;q<=b2n;q++){D[0][q]=0;Bk[0][q]=1}for(let p=1;p<=a2n;p++){D[p][0]=D[p-1][0]+3;Bk[p][0]=2;const x=G[gi[p-1]][0],P=fa(K(x)),len=x.len||30;
+            for(let q=1;q<=b2n;q++){let best=D[p][q-1],bk=1;if(D[p-1][q]+3<best){best=D[p-1][q]+3;bk=2}const o=O[oj[q-1]],lr=Math.abs((o.s1-o.s0)-len)/Math.max(10,len*.2),d=Math.abs(o.s0-P);
+              if(lr<=6&&d<=600){const c=D[p-1][q-1]+.15*lr*lr+(d/250)*(d/250);if(c<best){best=c;bk=3}}D[p][q]=best;Bk[p][q]=bk}}
+          let p=a2n,q=b2n;while(p>0||q>0){const b=Bk[p][q];if(b===3){mt[gi[p-1]]=oj[q-1];p--;q--}else if(b===2)p--;else q--}}
+        i=e}}}
+    const a2=ancOf(mt),f2=a2.length>=2?mkK(a2):null;let nm=0,mv=0;
+    G.forEach((g,i)=>{const j=mt[i];g.forEach(x=>{const old=x.s0;if(j>=0){x.s0=O[j].s0;x.s1=O[j].s1;if(x.src!==2)x.src=1;nm++}else if(f2&&x.src!==2){x.s0=f2(K(x));x.s1=x.s0+x.len;x.src=0;x.p=x.s0}if(Math.abs(x.s0-old)>40)mv++})});
+    log('순서 맞추기: 조사 교량 '+nm+'/'+S.length+'개를 OSM 교량과 짝지음 (위치가 40m 넘게 바뀐 교량 '+mv+'개)');if(TEST)window.__dbg.align={G,O,mt}}
   const lost=out.filter(x=>x.lost);if(lost.length)log('⚠ 위치를 정하지 못해 뺀 교량 '+lost.length+'개: '+lost.map(x=>x.name).join(', '));
   out=out.filter(x=>!x.lost);
   /* 폴더(묶음) 사슬 맞추기: 조사명에서 채운 교량(added)은 교량 자료의 이정이 틀릴 수 있음(1~5km 어긋남, 겹치는 값 등).
