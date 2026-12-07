@@ -127,6 +127,9 @@ body.editing #ttl,body.editing #q,body.editing #cnt,body.editing .lg,body.editin
 #mbar{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1050;background:#d0021b;color:#fff;font:800 17px/1.3 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;padding:9px 18px;border-radius:22px;border:2px solid #fff;box-shadow:0 2px 12px rgba(0,0,0,.4);display:none;white-space:nowrap;max-width:62%;overflow:hidden;text-overflow:ellipsis;pointer-events:none;animation:mblink 1.2s ease-in-out infinite}
 @keyframes mblink{50%{background:#ff4d4d}}
 body.measuring #atoast{top:60px}
+.pin{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.pe .pin{outline:3px solid #e91e63;outline-offset:2px;transform:scale(1.25)}
+#pebar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:1100;background:#fff;border:2px solid #e91e63;border-radius:10px;padding:8px 10px;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.35);width:min(94%,430px);line-height:1.4}
+#pebar input{width:62px;font:inherit;padding:3px;border:1px solid #bbb;border-radius:4px}#pebar .ab,#pebar .ab2{margin:6px 6px 0 0}
 #atoast{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1100;background:#c0392b;color:#fff;font:700 15px/1.3 sans-serif;padding:9px 16px;border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,.35);display:none;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
 /* 노선·방향 선택 드롭다운 */
 .dsel{display:block;width:100%;margin:0 0 8px;padding:9px 38px 9px 14px;border:2px solid #5aa0e0;border-radius:22px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23333' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;font:600 14px/1.3 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1c1c1c;-webkit-appearance:none;appearance:none;cursor:pointer}
@@ -226,6 +229,7 @@ function icLayer(){if(RT[dir].gen){ICS[dir].forEach(c=>{const ic=L.divIcon({clas
   taLayer();D.ics.forEach(c=>{const ic=L.divIcon({className:'',html:'<div class="icm'+(c.k==='JCT'?' j':'')+(c.n==='마곡사IC'?' h':'')+'">'+esc(c.n.replace(/IC|JCT/,''))+'</div>',iconSize:null});L.marker([c.lat,c.lng],{icon:ic,zIndexOffset:-100}).bindPopup('<b>'+esc(c.n)+'</b> ('+c.km+' km)<br>'+esc(c.d)).addTo(layer)})}
 function noRouteMsg(){if(ROUTES_LOADING)return '<div class="box addb"><h3>노선을 불러오는 중…</h3><p class="hint">저장된 노선을 받고 있습니다. 처음 열 때는 10초 정도 걸릴 수 있습니다.</p></div>';return '<div class="box addb"><h3>등록된 노선이 없습니다</h3><p class="hint">조사 순서 파일(CSV·엑셀)을 첨부해 노선을 만드세요.</p><button class="ab" onclick="document.querySelector(\'#tabs [data-t=add]\').click()">노선 추가하러 가기</button></div>'}
 function draw(){
+  if(PE)pinEnd();   // 다시 그리면 핀 고치기는 취소
   layer.clearLayers();rl.clearLayers();marks={};$('det').style.display='none';
   if(tab==='list')$('lhd').style.display=dir?'':'none';
   if(!dir){$('cnt').textContent='';if(tab==='list')$('body').innerHTML=noRouteMsg();map.setView([36.4,127.6],7);return}
@@ -259,9 +263,9 @@ function draw(){
     if(r.st)L.polyline(subLine(dir,sp.s0,sp.s1),{color:r.sv?col(r.jt):'#9aa0a6',weight:r.sv?7:4,opacity:r.sv?.9:.7,dashArray:est?'6 5':null,interactive:false}).addTo(layer);
     const ic=L.divIcon({className:'',html:'<div class="pin'+(est?' est':'')+(r.sv?' sv':'')+'" style="width:'+sz+'px;height:'+sz+'px;line-height:'+(sz-4)+'px;font-size:'+(r.sv?(String(NUM(r)).length>3?8:String(NUM(r)).length>2?9.5:11):9)+'px;background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'')+'</div>',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
     const m=L.marker(r.st?ptAt(dir,sp.s0):[r.lat,r.lng],{icon:ic,zIndexOffset:r.sv?200:0}).addTo(layer);
-    m.bindPopup('<b>'+(r.sv?NUM(r)+'. ':'')+esc(r.name)+'</b><table class="pop">'+(RT[dir].gen?[['이정(A1)',r.km+' km'],['신축이음',r.jt],['연장',r.len+' m'],['상부형식',r.sup],['구간',r.fr+' ~ '+r.to],['폴더',r.fn],['위치 근거',r.acc]]:[['이정',(r.pk??r.km)+' km'],['신축이음',r.jt],['교량구분',r.type],['연장',r.len+' m'],['상부형식',r.sup],['상태등급',r.grade],['1102 조사지점',r.sv?r.pts:'1102에 없음'],['위치 근거',r.acc]]).concat([['핀 위치',r.st?(r.ss?'교량 시작점 (OSM 교량 구간 기준)':(RT[dir].gen?'교량 시작점 (이정 A1로 계산)':'교량 시작점 (추정: 위치점 ±연장/2)')):'교량 위치점']]).map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table>'+(grp?'<div style="margin-top:4px;font-size:12px;color:#b26a00"><b>묶음 '+grp.id+'</b> · 교량 '+grp.m.length+'개 함께 측정</div><button class="kk" onclick="kakaoGoGrp(\''+grp.id+'\')">카카오맵 회차 길안내 (묶음 '+grp.id+' 전체)</button>':r.sv?'<button class="kk" onclick="kakaoGo('+r.no+')">카카오맵으로 회차 길안내</button>':''));
-    m.on('click',()=>{if(r.sv)showBridge(r)});
-    marks[r.no]=m;
+    m.bindPopup('<b>'+(r.sv?NUM(r)+'. ':'')+esc(r.name)+'</b><table class="pop">'+(RT[dir].gen?[['이정(A1)',r.km+' km'],['신축이음',r.jt],['연장',r.len+' m'],['상부형식',r.sup],['구간',r.fr+' ~ '+r.to],['폴더',r.fn],['위치 근거',r.acc]]:[['이정',(r.pk??r.km)+' km'],['신축이음',r.jt],['교량구분',r.type],['연장',r.len+' m'],['상부형식',r.sup],['상태등급',r.grade],['1102 조사지점',r.sv?r.pts:'1102에 없음'],['위치 근거',r.acc]]).concat([['핀 위치',r.st?(r.ss?'교량 시작점 (OSM 교량 구간 기준)':(RT[dir].gen?'교량 시작점 (이정 A1로 계산)':'교량 시작점 (추정: 위치점 ±연장/2)')):'교량 위치점']]).concat(RT[dir].user&&r.st?[['위치 고치기','핀을 꾹 누르기(PC: 오른쪽 클릭)']]:[]).map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table>'+(grp?'<div style="margin-top:4px;font-size:12px;color:#b26a00"><b>묶음 '+grp.id+'</b> · 교량 '+grp.m.length+'개 함께 측정</div><button class="kk" onclick="kakaoGoGrp(\''+grp.id+'\')">카카오맵 회차 길안내 (묶음 '+grp.id+' 전체)</button>':r.sv?'<button class="kk" onclick="kakaoGo('+r.no+')">카카오맵으로 회차 길안내</button>':''));
+    m.on('click',()=>{if(r.sv&&!PE&&Date.now()>=noPin)showBridge(r)});
+    marks[r.no]=m;pinHold(m,r);
     h+='<div class="it'+(r.sv?'':' off')+(grp?' ing':'')+(fo?' hid':'')+'"'+(grp?' data-in="'+esc(fk)+'"':'')+' data-n="'+r.no+'"><span class="n" style="background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'–')+'</span><span><b>'+esc(r.name)+'</b><small>'+(grp?'<em class="gm">묶음 '+grp.id+'</em> ':'')+esc(r.jt)+' · '+r.len+'m'+(est?' · 추정위치':'')+'</small></span><span class="km">'+(r.pk??r.km)+' km'+(r.rt?'<i>놓치면 +'+r.rt.t+'km</i>':'')+'</span></div>';
   });
   const G=groups(dir),gm=G.filter(g=>g.id);
@@ -409,6 +413,50 @@ const bss={};
 function bs(d){return bss[d]||(bss[d]=D[d].map(r=>{const c=snap(d,[r.lat,r.lng]).s;let s0=c-r.len/2,s1=c+r.len/2;
   if(r.st){const a=snap(d,r.st).s,b=snap(d,r.en).s;s0=Math.min(a,b);s1=Math.max(a,b)}return {r,s:(s0+s1)/2,s0,s1}}))}
 const spanOf=(d,r)=>bs(d).find(x=>x.r===r);
+/* ===== 핀 위치 고치기 =====
+   저장 서버 노선의 핀을 꾹 누르면(0.6초, PC는 오른쪽 클릭) 고치기 모드 → 핀을 끌어 교량 시작점에 놓고 '저장'
+   핀은 노선 위로 붙고, 분홍 띠(교량 구간)가 함께 움직임. 저장하면 팀 전체에 적용 */
+let PE=null,noPin=0;
+function pinHold(m,r){
+  if(!RT[dir]||!RT[dir].user||!r.st)return;const el=m.getElement();if(!el)return;let t=null,x0=0,y0=0;
+  const stop=()=>{clearTimeout(t);t=null};
+  const go=()=>{t=null;if(PE)return;noPin=Date.now()+800;m.closePopup();if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}pinEdit(m,r)};
+  el.addEventListener('pointerdown',e=>{if(PE||e.button>0)return;x0=e.clientX;y0=e.clientY;stop();t=setTimeout(go,600)});
+  el.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>8)stop()});
+  ['pointerup','pointercancel','pointerleave'].forEach(k=>el.addEventListener(k,stop));
+  el.addEventListener('contextmenu',e=>{e.preventDefault();stop();go()});
+  m.on('popupopen',()=>{if(PE||Date.now()<noPin)m.closePopup()})}
+function pinEdit(m,r){
+  const d=dir,sp=spanOf(d,r),max=cum(d).slice(-1)[0],rev=snap(d,r.st).s>snap(d,r.en).s;   // rev: 시작점이 노선 뒤쪽(노선과 반대 방향으로 저장된 교량)
+  PE={d,r,m,s0:sp.s0,len:Math.max(5,Math.round(sp.s1-sp.s0)),rev};
+  PE.band=L.polyline(subLine(d,PE.s0,PE.s0+PE.len),{color:'#e91e63',weight:10,opacity:.75,interactive:false}).addTo(map);
+  const upd=()=>{PE.s0=Math.max(0,Math.min(max-PE.len,PE.s0));PE.band.setLatLngs(subLine(d,PE.s0,PE.s0+PE.len));$('peMv').textContent=fmtD(Math.abs(PE.s0-sp.s0))};
+  m.getElement().classList.add('pe');m.setZIndexOffset(3000);m.dragging.enable();
+  PE.ev={drag:()=>{PE.s0=snap(d,[m.getLatLng().lat,m.getLatLng().lng]).s;upd()},dragend:()=>m.setLatLng(ptAt(d,PE.s0))};m.on(PE.ev);
+  const b=document.createElement('div');b.id='pebar';
+  b.innerHTML='<b>✎ '+esc(r.name)+' 위치 고치기</b><br>핀을 끌어 <b>교량 시작점</b>(진행방향 앞쪽)에 놓으세요. 분홍 띠 = 교량 구간<br>지도 교량 길이 <input type="number" id="peLen" min="5" max="3000" value="'+PE.len+'"> m · 옮긴 거리 <b id="peMv">0m</b><br><button class="ab" id="peOk">저장</button><button class="ab2" id="peNo">취소</button>';
+  $('map').appendChild(b);L.DomEvent.disableClickPropagation(b);L.DomEvent.disableScrollPropagation(b);
+  $('peLen').addEventListener('input',e=>{const v=+e.target.value;if(v>=5&&v<=3000){PE.len=v;upd()}});
+  $('peNo').onclick=()=>{pinEnd();redrawKeep()};$('peOk').onclick=pinSave;
+  note('핀을 끌어 옮기세요')}
+function pinEnd(){if(!PE)return;const {m,band,ev}=PE;PE=null;noPin=Date.now()+500;try{map.removeLayer(band)}catch(e){}try{m.dragging.disable();if(ev)m.off(ev)}catch(e){}const b=$('pebar');if(b)b.remove()}
+async function pinSave(){
+  const {d,r,s0,len,rev}=PE,rd=p=>[+p[0].toFixed(6),+p[1].toFixed(6)],a=rd(ptAt(d,s0)),z=rd(ptAt(d,s0+len)),st=rev?z:a,en=rev?a:z;
+  pinEnd();
+  const fix=R=>{const b=R&&R.bridges.find(x=>x.no===r.no&&x.name===r.name);if(!b)return false;b.st=st;b.en=en;b.ss=3;return true};
+  // 이 기기에만 있는 노선이면 이 기기에만 저장
+  try{const dr=JSON.parse(lsGet('draftRoutes')||'[]'),di=dr.findIndex(x=>x.id===d);
+    if(di>=0&&!(USER.routes||[]).some(x=>x.id===d)){if(fix(dr[di])){lsSet('draftRoutes',JSON.stringify(dr));addRoute(dr[di]);redrawKeep();note('이 기기에만 있는 노선이라 이 기기에만 저장했습니다')}return}}catch(e){}
+  const R0=(USER.routes||[]).find(x=>x.id===d);if(!R0){note('⚠ 저장된 노선을 찾지 못했습니다',1);redrawKeep();return}
+  const R=JSON.parse(JSON.stringify(R0));if(!fix(R)){note('⚠ 노선에서 이 교량을 찾지 못했습니다',1);redrawKeep();return}
+  // 화면에는 바로 적용
+  r.st=st;r.en=en;r.ss=1;r.acc='직접 수정';r.lat=st[0];r.lng=st[1];[grps,bss].forEach(o=>{delete o[d]});redrawKeep();
+  note('위치를 저장하는 중…');
+  try{const rr={...R};delete rr.saved;await gas({op:'save',route:rr});
+    const S=(USER.routes||[]).find(x=>x.id===d);if(S){CACHED[d]=JSON.stringify(S);addRoute(S);if(dir===d)redrawKeep()}
+    try{localStorage.setItem('routesCache',JSON.stringify(USER.routes))}catch(e){}
+    note('위치를 저장했습니다 — 팀 전체에 적용(다른 휴대폰은 새로 열면 보임)')}
+  catch(e){note('⚠ 위치 저장 실패: '+e.message+' — 지금 이 화면에만 적용됨',1)}}
 
 /* ===== 400m 묶음 =====
    1102 조사 교량을 노선(진행) 순서로 놓고, 앞 교량 끝 ~ 다음 교량 시작 간격이 400m 이내면 같은 묶음.
@@ -634,7 +682,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-07c';
+const PAGE_VER='2026-12-07d';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -795,7 +843,7 @@ function addRoute(R){
   R=cleanRoute(R);if(!R)return;
   const id=R.id;[grps,bss,cums,icss].forEach(o=>{delete o[id]});ORD[id]=R.ord&&R.ord.order.length?R.ord:null;
   D[id]=R.bridges.map(b=>({no:b.no,km:b.km,name:b.name,div:R.dn,sec:'',jt:b.jt,type:'본선교량',len:b.len,sup:b.sup,grade:'',fr:b.ic,to:b.jc,lat:b.st[0],lng:b.st[1],
-    acc:b.ss===2?'OSM 교량명 일치':b.ss===1?'OSM 교량 구간(이정 근접)':'이정(A1) 계산',sv:true,pk:b.km,pts:'',sn:b.sn,f:b.f,fn:b.fn,gapx:b.gapx,st:b.st,en:b.en,ss:b.ss>0?1:0}));
+    acc:b.ss===3?'직접 수정':b.ss===2?'OSM 교량명 일치':b.ss===1?'OSM 교량 구간(이정 근접)':'이정(A1) 계산',sv:true,pk:b.km,pts:'',sn:b.sn,f:b.f,fn:b.fn,gapx:b.gapx,st:b.st,en:b.en,ss:b.ss>0?1:0}));
   lines[id]=R.line;ICS[id]=R.ics.map(c=>({...c,k:/JCT/.test(c.n)?'JCT':'IC',d:''}));
   RT[id]={route:R.route,dn:R.dn,gen:1,user:1,foot:'교량·폴더: '+(R.src||'첨부 파일')+' · 노선·IC: OpenStreetMap · 위치: OSM 교량 구간+이정(A1) · 배경지도 © 국토교통부 브이월드'};
   const sel=$('dirSel');let og=[...sel.querySelectorAll('optgroup')].find(o=>o.label===R.route);if(!og){og=document.createElement('optgroup');og.label=R.route;sel.appendChild(og)}
