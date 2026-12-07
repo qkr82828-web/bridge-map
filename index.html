@@ -634,7 +634,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-07b';
+const PAGE_VER='2026-12-07c';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -905,6 +905,8 @@ function overlapPopup(list,rid){
   $('ovGo').onclick=()=>go(0);$('ovClose').onclick=()=>w.style.display='none';
 }
 async function jointsIndex(){if(JOINTS)return JOINTS;const j=await (await fetch('joints.json')).json();const m={};j.rows.forEach(r=>{(m[r[0]]=m[r[0]]||[]).push(r)});return JOINTS=m}
+// 국토지리정보원 연속수치지형도(1:5000) 교량 도형 중 고속도로 위 교량: [이름, 연장, 한쪽 끝, 다른 끝]
+let NGII=null;async function ngiiIndex(){if(NGII)return NGII;try{NGII=await (await fetch('ngii_br.json?v='+PAGE_VER)).json()}catch(e){NGII=[]}return NGII}
 async function coordsIndex(){if(COORDS)return COORDS;const j=await (await fetch('coords.json')).json();const m={};j.rows.forEach(r=>{(m[r[0]]=m[r[0]]||[]).push(r)});return COORDS=m}
 // OpenStreetMap(Overpass) 서버 여러 곳에 동시에 묻고 가장 먼저 온 답을 씀 (한 곳이 죽어 있어도 멈추지 않게)
 const OVP=['https://overpass.openstreetmap.fr/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
@@ -1053,6 +1055,17 @@ async function buildRoute(B,srcName,log){
   const {c,M}=best;log('노선 '+(M.len/1000).toFixed(1)+' km 생성 ('+(nameMode?(best.la?'이정·연장으로 OSM 교량 '+best.cover+'개 맞춤':'OSM 교량 이름 일치 '+best.cover+'개'):'교량 좌표 '+best.cover+'개가 1.5km 안')+')');
   // 4) 교량 위치
   const BR=brOf(c,M);
+  // 수치지형도 교량(국토지리정보원, 실측 도형)을 OSM 교량 목록에 합침: 노선 위(45m 안)에 놓인 교량만.
+  //   OSM 교량과 겹치면 수치지형도의 위치·길이를 쓰고 이름을 더함. OSM에 없는 교량은 새로 넣음.
+  //   상·하행 교량이 따로 그려져 있어 같은 자리에 둘 다 붙으면 하나로 합침
+  {const NG=await ngiiIndex();if(NG.length){let la0=90,la1=0,lo0=180,lo1=0;M.pts.forEach(p=>{if(p[0]<la0)la0=p[0];if(p[0]>la1)la1=p[0];if(p[1]<lo0)lo0=p[1];if(p[1]>lo1)lo1=p[1]});
+    const inb=p=>p[0]>la0-.01&&p[0]<la1+.01&&p[1]>lo0-.01&&p[1]<lo1+.01,NB=[];
+    NG.forEach(g=>{if(!inb(g[2])||!inb(g[3]))return;const a=M.snap(g[2]),b=M.snap(g[3]);if(a.d>45||b.d>45)return;let s0=Math.min(a.s,b.s),s1=Math.max(a.s,b.s);if(s1-s0<3)return;NB.push({s0,s1,names:g[0]?[g[0]]:[],ng:1,d:(a.d+b.d)/2})});
+    NB.sort((p,q)=>p.d-q.d);const ov=(x,y)=>Math.min(x.s1,y.s1)-Math.max(x.s0,y.s0),keep=[];
+    NB.forEach(x=>{const y=keep.find(y=>ov(x,y)>.5*Math.min(x.s1-x.s0,y.s1-y.s0));if(y){x.names.forEach(n=>{if(!y.names.includes(n))y.names.push(n)})}else keep.push(x)});
+    let nRep=0,nAdd=0;keep.forEach(x=>{const ys=BR.filter(y=>ov(x,y)>.5*Math.min(x.s1-x.s0,y.s1-y.s0));
+      if(ys.length){ys.forEach(y=>{y.names.forEach(n=>{if(!x.names.includes(n))x.names.push(n)});BR.splice(BR.indexOf(y),1)});nRep++}else nAdd++;BR.push(x)});
+    BR.sort((p,q)=>p.s0-q.s0);log('수치지형도 교량 '+keep.length+'개를 노선에 맞춤 (OSM 교량 대신 '+nRep+'개 · 새로 '+nAdd+'개)')}}
   const laM=new Map((best.la||[]).map(m=>[m.b,m.x]));   // 이정·연장 맞춤 결과(이름 모드)
   const res=B.map(b=>{const x=nameMatch(BR,b)||laM.get(b);return {...b,osm:x?[x.s0,x.s1]:null}});
   // 이정(m) → 노선 위치(s). K = 진행방향으로 교량에 들어가는 점의 이정(이정이 작아지는 방향이면 A1+교장)
