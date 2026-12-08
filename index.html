@@ -134,7 +134,8 @@ body.measuring #atoast{top:60px}
 /* 노선·방향 선택 드롭다운 */
 .dsel{display:block;width:100%;margin:0 0 8px;padding:9px 38px 9px 14px;border:2px solid #5aa0e0;border-radius:22px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23333' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;font:600 14px/1.3 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1c1c1c;-webkit-appearance:none;appearance:none;cursor:pointer}
 .dsel:focus{outline:none;box-shadow:0 0 0 3px rgba(90,160,224,.25)}
-#q{display:none!important}
+#q{margin:0 0 6px;border:2px solid #5aa0e0;border-radius:22px;padding:8px 14px}#q:focus{outline:none;box-shadow:0 0 0 3px rgba(90,160,224,.25)}
+.xr{cursor:pointer}.xr small{color:#1f6fb2}
 .dwrap{position:relative}.dcover{position:absolute;left:0;right:0;top:0;bottom:8px;cursor:pointer}
 #dpk{position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.35);display:none;justify-content:center;align-items:flex-start;padding:56px 8px 8px}
 #dpk .pk{background:#fff;width:100%;max-width:460px;max-height:calc(100vh - 72px);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.3);display:flex;flex-direction:column;overflow:hidden;font:14px/1.4 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
@@ -166,7 +167,7 @@ body.measuring #atoast{top:60px}
 <div id="side"><div id="hnd" title="끌어서 지도 크기 조절 · 누르면 크게/작게"><span></span><small>끌어서 지도 크기 조절</small></div><div id="hd"><h1 id="ttl">대전당진선 신축이음 교량 · 회차 루트</h1>
 <select id="dirSel" class="dsel" aria-label="노선·방향 선택"><optgroup label="대전당진선"><option value="대전">대전당진선 · 대전방향</option><option value="당진">대전당진선 · 당진방향</option></optgroup><optgroup label="평택제천선"><option value="제천">평택제천선 · 제천방향</option></optgroup></select>
 <div class="seg sm" id="tabs"><button data-t="list" class="on">교량 목록</button><button data-t="add">노선 추가</button></div>
-<div id="lhd"><input id="q" placeholder="교량명·신축이음형식 검색">
+<div id="lhd"><input id="q" type="search" autocomplete="off" placeholder="🔍 교량 검색 (교량명·신축이음형식, 다른 노선도 찾음)">
 <div id="numsw" class="numsw"><span>번호</span><button data-m="b">교량순</button><button data-m="f">조사순</button><button id="edBtn" class="edb" title="조사 순서 바꾸기">✎ 순서 편집</button></div>
 <div id="cnt"></div>
 <div class="lg"><span>점선=추정위치</span><span>◆=회차 지점</span></div>
@@ -237,11 +238,12 @@ function draw(){
   document.body.classList.toggle('editing',EDIT&&tab==='list');
   {const ns=$('numsw');ns.style.display=RT[dir].gen?'':'none';ns.querySelectorAll('button[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===numMode));$('edBtn').classList.toggle('on',EDIT);$('edBtn').textContent=EDIT?'편집 끝내기':'✎ 순서 편집'}
   groups(dir);   // 조사순 번호(fl) 준비
-  const q=$('q').value.trim(),showAll=false;
+  const q=$('q').value.trim(),showAll=false,nq=q.replace(/\s/g,'').toLowerCase(),hitPts=[];
+  const qhit=(r,all)=>((r.name||'')+(all?(r.jt||'')+(r.sup||''):'')).replace(/\s/g,'').toLowerCase().includes(nq);
   L.polyline(lines[dir],{color:'#1f4e79',weight:5,opacity:.45}).addTo(layer);
   icLayer();
   // 400m 묶음 구간 띠 + 묶음 이름표
-  groups(dir).filter(g=>g.id).forEach(g=>{
+  if(!q)groups(dir).filter(g=>g.id).forEach(g=>{   // 검색 중에는 묶음 띠를 숨겨 찾은 교량만 보이게
     L.polyline(subLine(dir,g.s0-60,g.s1+60),{color:'#ff8f00',weight:16,opacity:.38,lineCap:'round'}).on('click',()=>showGroup(g)).addTo(layer);
     L.marker(ptAt(dir,(g.s0+g.s1)/2),{icon:L.divIcon({className:'',html:'<div class="gtag">'+g.id+'</div>',iconSize:null}),zIndexOffset:250}).on('click',()=>showGroup(g)).addTo(layer);
   });
@@ -251,7 +253,7 @@ function draw(){
   const gen=!!RT[dir].gen;
   if(gen&&EDIT){editUI();}
   (gen?units(dir).flatMap(g=>g.m.map(x=>x.r)):[...D[dir].filter(isF),...D[dir].filter(r=>!isF(r))]).forEach(r=>{
-    const hit=(!q||(r.name+r.jt+r.sup).includes(q))&&(showAll||r.sv);
+    const hit=(!q||qhit(r,1))&&(showAll||r.sv);
     if(isF(r)&&!pf){h+='<div class="gap">'+esc(r.sec)+' — 가장 먼저 지나는 구간 (1102 번호는 맨 끝)</div>';pf=true}
     if(pf&&!rh&&!isF(r)){h+='<div class="gap">'+esc(r.sec)+' — 1102 번호 1번부터</div>';rh=true}
     if(!hit)return; r.sv?nsv++:nx++;
@@ -265,13 +267,18 @@ function draw(){
     const m=L.marker(r.st?ptAt(dir,sp.s0):[r.lat,r.lng],{icon:ic,zIndexOffset:r.sv?200:0}).addTo(layer);
     m.bindPopup('<b>'+(r.sv?NUM(r)+'. ':'')+esc(r.name)+'</b><table class="pop">'+(RT[dir].gen?[['이정(A1)',r.km+' km'],['신축이음',r.jt],['연장',r.len+' m'],['상부형식',r.sup],['구간',r.fr+' ~ '+r.to],['폴더',r.fn],['위치 근거',r.acc]]:[['이정',(r.pk??r.km)+' km'],['신축이음',r.jt],['교량구분',r.type],['연장',r.len+' m'],['상부형식',r.sup],['상태등급',r.grade],['1102 조사지점',r.sv?r.pts:'1102에 없음'],['위치 근거',r.acc]]).concat([['핀 위치',r.st?(r.ss?'교량 시작점 (OSM 교량 구간 기준)':(RT[dir].gen?'교량 시작점 (이정 A1로 계산)':'교량 시작점 (추정: 위치점 ±연장/2)')):'교량 위치점']]).concat(RT[dir].user&&r.st?[['위치 고치기','핀을 꾹 누르기(PC: 오른쪽 클릭)']]:[]).map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table>'+(grp?'<div style="margin-top:4px;font-size:12px;color:#b26a00"><b>묶음 '+grp.id+'</b> · 교량 '+grp.m.length+'개 함께 측정</div><button class="kk" onclick="kakaoGoGrp(\''+grp.id+'\')">카카오맵 회차 길안내 (묶음 '+grp.id+' 전체)</button>':r.sv?'<button class="kk" onclick="kakaoGo('+r.no+')">카카오맵으로 회차 길안내</button>':''));
     m.on('click',()=>{if(r.sv&&!PE&&Date.now()>=noPin)showBridge(r)});
-    marks[r.no]=m;pinHold(m,r);
+    marks[r.no]=m;pinHold(m,r);if(q)hitPts.push(m.getLatLng());
     h+='<div class="it'+(r.sv?'':' off')+(grp?' ing':'')+(fo?' hid':'')+'"'+(grp?' data-in="'+esc(fk)+'"':'')+' data-n="'+r.no+'"><span class="n" style="background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'–')+'</span><span><b>'+esc(r.name)+'</b><small>'+(grp?'<em class="gm">묶음 '+grp.id+'</em> ':'')+esc(r.jt)+' · '+r.len+'m'+(est?' · 추정위치':'')+'</small></span><span class="km">'+(r.pk??r.km)+' km'+(r.rt?'<i>놓치면 +'+r.rt.t+'km</i>':'')+'</span></div>';
   });
   const G=groups(dir),gm=G.filter(g=>g.id);
   $('cnt').textContent=RT[dir].gen?RT[dir].route+' '+RT[dir].dn+' 조사 교량 '+nsv+'개 · 폴더 '+G.length+'개(2개 이상 묶음 '+gm.length+'개)':dir+'방향 1102 공통 교량 '+nsv+'개'+(nx?' (+ 1102에 없는 '+nx+'개)':'')+' · 400m 묶음 '+gm.length+'개 → 측정 지점 '+G.length+'곳';
-  if(tab==='list'&&!(gen&&EDIT))$('body').innerHTML=h||'<div class="gap">검색 결과 없음</div>';
-  if(first||true)map.fitBounds(L.polyline(lines[dir]).getBounds(),{padding:[20,20]});first=false;
+  // 검색어가 있으면 다른 노선에서도 교량명으로 찾기 (누르면 그 노선으로 이동)
+  let xh='';
+  if(q){const xs=[];Object.keys(RT).forEach(id=>{if(id===dir||!D[id])return;D[id].forEach(r=>{if((showAll||r.sv)&&qhit(r,0))xs.push([id,r])})});
+    if(xs.length)xh='<div class="gap">다른 노선에서 찾은 교량 '+xs.length+'개'+(xs.length>60?' (앞 60개만 표시)':'')+'</div>'+xs.slice(0,60).map(([id,r])=>'<div class="it xr" data-go="'+esc(id)+'" data-n="'+r.no+'"><span class="n" style="background:'+col(r.jt)+'">→</span><span><b>'+esc(r.name)+'</b><small>'+esc((RT[id].route||'')+' '+(RT[id].dn||id+'방향'))+' · '+esc(r.jt)+' · '+r.len+'m</small></span><span class="km">'+(r.pk??r.km)+' km</span></div>').join('')}
+  if(tab==='list'&&!(gen&&EDIT))$('body').innerHTML=(h||xh?h+xh:'<div class="gap">검색 결과 없음</div>');
+  if(q&&hitPts.length)map.fitBounds(L.latLngBounds(hitPts),{padding:[40,40],maxZoom:15});
+  else map.fitBounds(L.polyline(lines[dir]).getBounds(),{padding:[20,20]});first=false;
 }
 // 교량 누름: 회차 루트(대전당진선) 또는 간단 상세(평택제천선). 묶음에 속하면 묶음 상세
 function showBridge(r){if(r.rt){showRoute(r);return}const g=grpOf(dir,r);if(g){showGroup(g);return}
@@ -372,6 +379,8 @@ $('body').addEventListener('click',e=>{
   const fb=e.target.closest('[data-fold]');if(fb){e.stopPropagation();const k=fb.dataset.fold,on=foldToggle(dir,k);fb.textContent=on?'펼치기 ▾':'접기 ▴';const gh=fb.closest('.grp');if(gh)gh.classList.toggle('folded',on);
     $('body').querySelectorAll('.it').forEach(it=>{if(it.dataset.in===k)it.classList.toggle('hid',on)});return}
   const eu=e.target.closest('.eu');if(eu){if(Date.now()<noClick)return;const k=eu.dataset.k;if(ESEL.has(k))ESEL.delete(k);else ESEL.add(k);const on=ESEL.has(k);eu.classList.toggle('on',on);eu.querySelector('.ck').textContent=on?'✔':'';return}
+  const xr=e.target.closest('.xr');if(xr){const id=xr.dataset.go,no=xr.dataset.n;dir=id;$('dirSel').value=id;try{localStorage.setItem('dir',dir)}catch(e){}setTitle();$('q').value='';draw();
+    const r=D[dir].find(x=>String(x.no)===no),m=r&&marks[r.no];if(r){if(r.sv)showBridge(r);else if(m)map.setView(m.getLatLng(),15);m&&m.openPopup()}return}
   const gh=e.target.closest('.grp');if(gh){showGroupId(gh.dataset.g);return}const it=e.target.closest('.it');if(!it)return;const r=D[dir].find(x=>String(x.no)===it.dataset.n);const m=marks[r.no];if(r.sv)showBridge(r);else{map.setView(m.getLatLng(),15)}m.openPopup()});
 // 노선·방향 드롭다운
 $('dirSel').addEventListener('change',()=>{dir=$('dirSel').value||null;try{localStorage.setItem('dir',dir)}catch(e){}setTitle();$('q').value='';draw();if(tab==='info')info()});
@@ -682,7 +691,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-07e';
+const PAGE_VER='2026-12-08a';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
