@@ -63,7 +63,8 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 .kk{display:block;width:100%;margin-top:7px;padding:9px 8px;border:0;border-radius:6px;background:#fee500;color:#191919;font:700 13px/1.3 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;cursor:pointer;text-align:center}
 .kk:active{background:#f5d800}
 /* 번호 방식(교량순/조사순) */
-.numsw{display:flex;align-items:center;gap:4px;margin:6px 0 2px;font-size:12px;color:#555}
+.numsw{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0 2px;font-size:12px;color:#555}
+.numsw>*{white-space:nowrap}#rgBtn{margin-left:0!important}
 .numsw button{border:1.5px solid #c9d6e3;background:#fff;border-radius:14px;padding:4px 11px;font:inherit;font-size:12px;cursor:pointer;color:#333}
 .numsw button.on{border-color:#1f4e79;background:#1f4e79;color:#fff;font-weight:700}
 /* 묶음 풀기/묶기 · 순서 편집 */
@@ -738,7 +739,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-08b';
+const PAGE_VER='2026-12-08c';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
