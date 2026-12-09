@@ -1059,11 +1059,11 @@ function ksBox(d,k){if(!k)return '';const s=ksGet(d,k);
   return '<div class="ksx">KRISS 측정: <b>'+(KS_L[s.st]||esc(s.st))+'</b> · '+esc(ksT(s.ms))+(s.name?' · 조사명 '+esc(s.name):'')+
     (s.st!=='run'?'<button onclick="ksReset(\''+esc(d)+'\',\''+esc(k)+'\')">다시 측정</button>':'')+'</div>'}
 window.ksReset=async(d,k)=>{
-  if(!confirm('묶음 '+k+'을(를) 다시 측정 대상으로 돌릴까요?\nKRISS가 다음에 이 구간을 지날 때 다시 자동측정합니다. (팀 전체 적용)'))return;
+  const kn=String(k).replace(/^F/,'');if(!confirm('묶음 '+kn+'을(를) 다시 측정 대상으로 돌릴까요?\nKRISS가 다음에 이 구간을 지날 때 다시 자동측정합니다. (팀 전체 적용)'))return;
   try{const r=await fetch(GAS_URL,{method:'POST',body:JSON.stringify({op:'status',id:d,key:k,st:'wait',ms:Date.now(),name:'',by:'웹지도'})});
     const j=await r.json();if(!j.ok)throw new Error(j.error||'저장 실패');
     {const K=KSo();(K[d]=K[d]||{})[k]=j.ks}const S=(USER.routes||[]).find(x=>x.id===d);if(S){S.ks=Object.assign({},S.ks,{[k]:j.ks});CACHED[d]=JSON.stringify(S)}
-    if(j.ver)KVER=j.ver;if(dir===d)redrawKeep();note('묶음 '+k+' — 다시 측정 대상으로 돌렸습니다 (팀 전체 적용)')}
+    if(j.ver)KVER=j.ver;if(dir===d)redrawKeep();note('묶음 '+kn+' — 다시 측정 대상으로 돌렸습니다 (팀 전체 적용)')}
   catch(e){note('⚠ 다시 측정 저장 실패: '+e.message,1)}};
 // 팀(다른 휴대폰·KRISS)이 바꾼 내용을 10초마다 확인해서 반영. 편집 중에는 끝난 뒤 반영
 var KVER=null,KBUSY=false,KLOAD=null;
