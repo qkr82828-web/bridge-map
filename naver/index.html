@@ -73,17 +73,24 @@ Circle.prototype.getLatLng=function(){return {lat:this._ll[0],lng:this._ll[1]}};
 // ---------- 아이콘 ----------
 function DivIcon(o){this.options=o||{}}
 // ---------- 마커 ----------
-function Marker(ll,o){Layer.call(this);this._ll=arr(ll);this.options=o||{};const self=this;this.dragging={enable(){self._drag=true;if(self._o)self._o.setDraggable(true)},disable(){self._drag=false;if(self._o)self._o.setDraggable(false)},enabled(){return !!self._drag}}}
+function Marker(ll,o){Layer.call(this);this._ll=arr(ll);this.options=o||{};const self=this;this.dragging={enable(){self._drag=true},disable(){self._drag=false},enabled(){return !!self._drag}}}
 Marker.prototype=Object.create(Layer.prototype);
 Marker.prototype._el=function(){const ic=this.options.icon&&this.options.icon.options||{};const sz=ic.iconSize;const el=document.createElement('div');el.className='nvm '+(ic.className||'');
   if(sz){el.style.cssText='position:relative;width:'+sz[0]+'px;height:'+sz[1]+'px'}else el.style.cssText='position:relative;width:0;height:0';
   el.innerHTML=ic.html||'<div style="width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#1f4e79;border:2px solid #fff"></div>';return el};
 Marker.prototype._anchor=function(){const ic=this.options.icon&&this.options.icon.options||{};const sz=ic.iconSize,an=ic.iconAnchor||(sz?[sz[0]/2,sz[1]/2]:[0,0]);return new (N().Point)(an[0],an[1])};
-Marker.prototype._create=function(m){this._dom=this._el();this._o=new (N().Marker)({map:m._m,position:toLL(this._ll),icon:{content:this._dom,anchor:this._anchor()},zIndex:1000+(this.options.zIndexOffset||0),clickable:this.options.interactive!==false,draggable:!!this._drag});
+Marker.prototype._create=function(m){this._dom=this._el();this._o=new (N().Marker)({map:m._m,position:toLL(this._ll),icon:{content:this._dom,anchor:this._anchor()},zIndex:1000+(this.options.zIndexOffset||0),clickable:this.options.interactive!==false,draggable:false});
   const E=N().Event;this._hs=[E.addListener(this._o,'click',e=>{if(this._pop)this.openPopup();this.fire('click',{latlng:this.getLatLng()})}),
-    E.addListener(this._o,'drag',e=>{this._ll=arr(this._o.getPosition());this.fire('drag',{})}),
-    E.addListener(this._o,'dragend',e=>{this._ll=arr(this._o.getPosition());this.fire('dragend',{})}),
-    E.addListener(this._o,'dragstart',e=>this.fire('dragstart',{}))]};
+    ];
+  // 끌기: 네이버 기본 끌기 대신 직접 구현(PC 마우스·휴대폰 손가락 모두)
+  const dom=this._dom;dom.style.touchAction='none';
+  dom.addEventListener('pointerdown',ev=>{if(!this._drag||ev.button>0)return;ev.stopPropagation();ev.preventDefault();
+    const mm=m._m,pr=mm.getProjection();mm.setOptions({draggable:false,pinchZoom:false,scrollWheel:false});
+    try{dom.setPointerCapture(ev.pointerId)}catch(x){}this.fire('dragstart',{});
+    const mv=e=>{e.preventDefault();const c=pr.fromPageXYToCoord(new (N().Point)(e.pageX,e.pageY));this._ll=[c.lat(),c.lng()];this._o.setPosition(c);this.fire('drag',{})};
+    const up=e=>{dom.removeEventListener('pointermove',mv);dom.removeEventListener('pointerup',up);dom.removeEventListener('pointercancel',up);
+      mm.setOptions({draggable:true,pinchZoom:true,scrollWheel:true});this.fire('dragend',{})};
+    dom.addEventListener('pointermove',mv);dom.addEventListener('pointerup',up);dom.addEventListener('pointercancel',up)})};
 Marker.prototype._destroy=function(){if(this._o){if(IWowner===this)window.__nvClose();this._hs.forEach(h=>N().Event.removeListener(h));this._o.setMap(null);this._o=null;this._dom=null}};
 Marker.prototype.getLatLng=function(){return {lat:this._ll[0],lng:this._ll[1]}};
 Marker.prototype.setLatLng=function(ll){this._ll=arr(ll);if(this._o)this._o.setPosition(toLL(this._ll));return this};
@@ -893,7 +900,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='nv-1';
+const PAGE_VER='nv-2';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
