@@ -1,8 +1,160 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>대전당진선 신축이음 교량 지도</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=v1wik3wa1h"></script>
+<script>
+/* Leaflet 호환 얇은 껍데기 — 페이지 코드가 쓰는 L.* 기능만 네이버 지도(naver.maps v3)로 구현 */
+(function(){
+const N=()=>window.naver.maps;
+const toLL=ll=>{if(!ll)return null;if(Array.isArray(ll))return new (N().LatLng)(ll[0],ll[1]);if(typeof ll.lat==='function')return ll;return new (N().LatLng)(ll.lat,ll.lng)};
+const fromLL=n=>({lat:n.lat(),lng:n.lng()});
+const arr=ll=>Array.isArray(ll)?ll:(typeof ll.lat==='function'?[ll.lat(),ll.lng()]:[ll.lat,ll.lng]);
+// 간단한 이벤트 섞기
+function Ev(o){o._ev={};o.on=function(t,f){if(typeof t==='object'){for(const k in t)this.on(k,t[k]);return this}t.split(' ').forEach(k=>(this._ev[k]=this._ev[k]||[]).push(f));this._bindNative&&this._bindNative(t);return this};
+  o.off=function(t,f){if(typeof t==='object'){for(const k in t)this.off(k,t[k]);return this}(this._ev[t]||[]).splice(0);return this};
+  o.fire=function(t,e){(this._ev[t]||[]).slice().forEach(f=>{try{f.call(this,e||{})}catch(x){console.error(x)}});return this};return o}
+// ---------- 경계 ----------
+function Bounds(pts){this.s=90;this.w=180;this.n=-90;this.e=-180;(pts||[]).forEach(p=>this.extend(p))}
+Bounds.prototype.extend=function(p){if(p instanceof Bounds){if(p.isValid()){this.extend([p.s,p.w]);this.extend([p.n,p.e])}return this}const a=arr(p);this.s=Math.min(this.s,a[0]);this.n=Math.max(this.n,a[0]);this.w=Math.min(this.w,a[1]);this.e=Math.max(this.e,a[1]);return this};
+Bounds.prototype.isValid=function(){return this.n>=this.s&&this.e>=this.w};
+Bounds.prototype.nv=function(){return new (N().LatLngBounds)(new (N().LatLng)(this.s,this.w),new (N().LatLng)(this.n,this.e))};
+Bounds.prototype.getCenter=function(){return {lat:(this.s+this.n)/2,lng:(this.w+this.e)/2}};
+// ---------- 공용 팝업(정보창) ----------
+let IW=null,IWowner=null;
+function popupOpen(map,owner,html,pos,opt){if(!IW)IW=new (N().InfoWindow)({content:'',borderWidth:1,borderColor:'#999',anchorSize:new (N().Size)(12,10),anchorSkew:true,pixelOffset:new (N().Point)(0,-6),disableAutoPan:false});
+  if(IWowner&&IWowner!==owner)IWowner.fire('popupclose');
+  IW.setOptions({maxWidth:(opt&&opt.maxWidth)||300});
+  IW.setContent('<div class="nvpop" style="padding:8px 10px;max-width:'+((opt&&opt.maxWidth)||300)+'px;font:13px/1.45 \'Malgun Gothic\',sans-serif"><a class="nvx" href="#" onclick="window.__nvClose();return false">×</a>'+html+'</div>');
+  IW.open(map._m,pos);IWowner=owner;owner.fire('popupopen')}
+window.__nvClose=()=>{if(IW)IW.close();if(IWowner){const o=IWowner;IWowner=null;o.fire('popupclose')}};
+// ---------- 레이어 기본 ----------
+function Layer(){Ev(this);this._map=null;this._grp=null}
+Layer.prototype.addTo=function(t){if(t instanceof Group){t.addLayer(this)}else{this._addMap(t)}return this};
+Layer.prototype.remove=function(){if(this._grp){const g=this._grp;this._grp=null;g._ls.delete(this)}this._rmMap();return this};
+Layer.prototype._addMap=function(m){if(this._map===m)return;this._rmMap();this._map=m;this._create(m)};
+Layer.prototype._rmMap=function(){if(!this._map)return;this._destroy();this._map=null};
+Layer.prototype.bindPopup=function(h,o){this._pop=h;this._popO=o;return this};
+Layer.prototype.openPopup=function(){if(this._map&&this._pop)popupOpen(this._map,this,typeof this._pop==='function'?this._pop(this):this._pop,this._popPos(),this._popO);return this};
+Layer.prototype.closePopup=function(){if(IWowner===this)window.__nvClose();return this};
+Layer.prototype.isPopupOpen=function(){return IWowner===this};
+// ---------- 그룹 ----------
+function Group(){Layer.call(this);this._ls=new Set()}
+Group.prototype=Object.create(Layer.prototype);
+Group.prototype.addLayer=function(l){if(l._grp&&l._grp!==this)l._grp._ls.delete(l);l._grp=this;this._ls.add(l);if(this._map)l._addMap(this._map);return this};
+Group.prototype.removeLayer=function(l){if(this._ls.has(l)){this._ls.delete(l);l._grp=null;l._rmMap()}return this};
+Group.prototype.clearLayers=function(){this._ls.forEach(l=>{l._grp=null;l._rmMap()});this._ls.clear();return this};
+Group.prototype.eachLayer=function(f){this._ls.forEach(f);return this};
+Group.prototype.hasLayer=function(l){return this._ls.has(l)};
+Group.prototype._create=function(m){this._ls.forEach(l=>l._addMap(m))};
+Group.prototype._destroy=function(){this._ls.forEach(l=>l._rmMap())};
+Group.prototype.getLayers=function(){return [...this._ls]};
+// ---------- 선 ----------
+const DASH=d=>!d?'solid':(+String(d).split(/[ ,]+/)[0]>=9?'longdash':'shortdash');
+function Polyline(ll,o){Layer.call(this);this._ll=(ll||[]).map(arr);this.options=o||{}}
+Polyline.prototype=Object.create(Layer.prototype);
+Polyline.prototype._opts=function(){const o=this.options;return {strokeColor:o.color||'#3388ff',strokeWeight:o.weight==null?3:o.weight,strokeOpacity:o.opacity==null?1:o.opacity,strokeStyle:DASH(o.dashArray),strokeLineCap:o.lineCap||'round',strokeLineJoin:'round',clickable:o.interactive!==false&&!!(this._ev.click&&this._ev.click.length),zIndex:o.zIndex||10}};
+Polyline.prototype._create=function(m){this._o=new (N().Polyline)(Object.assign({map:m._m,path:this._ll.map(toLL)},this._opts()));this._h=N().Event.addListener(this._o,'click',e=>{this.fire('click',{latlng:fromLL(e.coord)});if(this._pop)popupOpen(this._map,this,this._pop,e.coord,this._popO)})};
+Polyline.prototype._destroy=function(){if(this._o){N().Event.removeListener(this._h);this._o.setMap(null);this._o=null}};
+Polyline.prototype._bindNative=function(t){if(t==='click'&&this._o)this._o.setOptions({clickable:this.options.interactive!==false})};
+Polyline.prototype.setLatLngs=function(ll){this._ll=(ll||[]).map(arr);if(this._o)this._o.setPath(this._ll.map(toLL));return this};
+Polyline.prototype.getLatLngs=function(){return this._ll.map(a=>({lat:a[0],lng:a[1]}))};
+Polyline.prototype.setStyle=function(s){Object.assign(this.options,s);if(this._o)this._o.setOptions(this._opts());return this};
+Polyline.prototype.getBounds=function(){return new Bounds(this._ll)};
+Polyline.prototype._popPos=function(){const a=this._ll[Math.floor(this._ll.length/2)];return toLL(a)};
+Polyline.prototype.bringToFront=function(){return this};
+// ---------- 원 ----------
+function Circle(ll,o){Layer.call(this);this._ll=arr(ll);this.options=o||{};this._r=this.options.radius||10}
+Circle.prototype=Object.create(Layer.prototype);
+Circle.prototype._create=function(m){const o=this.options;this._o=new (N().Circle)({map:m._m,center:toLL(this._ll),radius:this._r,strokeColor:o.color||'#3388ff',strokeWeight:o.weight==null?3:o.weight,strokeOpacity:o.opacity==null?1:o.opacity,fillColor:o.fillColor||o.color||'#3388ff',fillOpacity:o.fillOpacity==null?.2:o.fillOpacity,clickable:false,zIndex:5})};
+Circle.prototype._destroy=function(){if(this._o){this._o.setMap(null);this._o=null}};
+Circle.prototype.setLatLng=function(ll){this._ll=arr(ll);if(this._o)this._o.setCenter(toLL(this._ll));return this};
+Circle.prototype.setRadius=function(r){this._r=r;if(this._o)this._o.setRadius(r);return this};
+Circle.prototype.getLatLng=function(){return {lat:this._ll[0],lng:this._ll[1]}};
+// ---------- 아이콘 ----------
+function DivIcon(o){this.options=o||{}}
+// ---------- 마커 ----------
+function Marker(ll,o){Layer.call(this);this._ll=arr(ll);this.options=o||{};const self=this;this.dragging={enable(){self._drag=true},disable(){self._drag=false},enabled(){return !!self._drag}}}
+Marker.prototype=Object.create(Layer.prototype);
+Marker.prototype._el=function(){const ic=this.options.icon&&this.options.icon.options||{};const sz=ic.iconSize;const el=document.createElement('div');el.className='nvm '+(ic.className||'');
+  if(sz){el.style.cssText='position:relative;width:'+sz[0]+'px;height:'+sz[1]+'px'}else el.style.cssText='position:relative;width:0;height:0';
+  el.innerHTML=ic.html||'<div style="width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#1f4e79;border:2px solid #fff"></div>';return el};
+Marker.prototype._anchor=function(){const ic=this.options.icon&&this.options.icon.options||{};const sz=ic.iconSize,an=ic.iconAnchor||(sz?[sz[0]/2,sz[1]/2]:[0,0]);return new (N().Point)(an[0],an[1])};
+Marker.prototype._create=function(m){this._dom=this._el();this._o=new (N().Marker)({map:m._m,position:toLL(this._ll),icon:{content:this._dom,anchor:this._anchor()},zIndex:1000+(this.options.zIndexOffset||0),clickable:this.options.interactive!==false,draggable:false});
+  const E=N().Event;this._hs=[E.addListener(this._o,'click',e=>{if(this._pop)this.openPopup();this.fire('click',{latlng:this.getLatLng()})}),
+    ];
+  // 끌기: 네이버 기본 끌기 대신 직접 구현(PC 마우스·휴대폰 손가락 모두)
+  const dom=this._dom;dom.style.touchAction='none';
+  dom.addEventListener('pointerdown',ev=>{if(!this._drag||ev.button>0)return;ev.stopPropagation();ev.preventDefault();
+    const mm=m._m,pr=mm.getProjection();mm.setOptions({draggable:false,pinchZoom:false,scrollWheel:false});
+    try{dom.setPointerCapture(ev.pointerId)}catch(x){}this.fire('dragstart',{});
+    const mv=e=>{e.preventDefault();const c=pr.fromPageXYToCoord(new (N().Point)(e.pageX,e.pageY));this._ll=[c.lat(),c.lng()];this._o.setPosition(c);this.fire('drag',{})};
+    const up=e=>{dom.removeEventListener('pointermove',mv);dom.removeEventListener('pointerup',up);dom.removeEventListener('pointercancel',up);
+      mm.setOptions({draggable:true,pinchZoom:true,scrollWheel:true});this.fire('dragend',{})};
+    dom.addEventListener('pointermove',mv);dom.addEventListener('pointerup',up);dom.addEventListener('pointercancel',up)})};
+Marker.prototype._destroy=function(){if(this._o){if(IWowner===this)window.__nvClose();this._hs.forEach(h=>N().Event.removeListener(h));this._o.setMap(null);this._o=null;this._dom=null}};
+Marker.prototype.getLatLng=function(){return {lat:this._ll[0],lng:this._ll[1]}};
+Marker.prototype.setLatLng=function(ll){this._ll=arr(ll);if(this._o)this._o.setPosition(toLL(this._ll));return this};
+Marker.prototype.setZIndexOffset=function(z){this.options.zIndexOffset=z;if(this._o)this._o.setZIndex(1000+z);return this};
+Marker.prototype.setIcon=function(ic){this.options.icon=ic;if(this._o){this._dom=this._el();this._o.setIcon({content:this._dom,anchor:this._anchor()})}return this};
+Marker.prototype.getElement=function(){return this._dom||null};
+Marker.prototype._popPos=function(){return this._o?this._o:toLL(this._ll)};
+// ---------- 지도 ----------
+function Map(id,opt){Ev(this);const el=typeof id==='string'?document.getElementById(id):id;this._c=el;
+  this._m=new (N().Map)(el,{center:new (N().LatLng)(36.4,127.6),zoom:7,minZoom:6,maxZoom:21,mapTypeId:N().MapTypeId.NORMAL,scaleControl:true,logoControl:true,mapDataControl:false,zoomControl:false,mapTypeControl:false,tileTransition:true,disableKineticPan:false});
+  this._corners={};['topleft','topright','bottomleft','bottomright'].forEach(p=>{const d=document.createElement('div');d.className='lc-corner lc-'+p;el.appendChild(d);this._corners[p]=d});
+  const E=N().Event,self=this;
+  E.addListener(this._m,'click',e=>{window.__nvClose();self.fire('click',{latlng:fromLL(e.coord)})});
+  E.addListener(this._m,'dragstart',()=>self.fire('dragstart'));
+  E.addListener(this._m,'dragend',()=>self.fire('dragend'));
+  E.addListener(this._m,'idle',()=>self.fire('moveend'));
+  E.addListener(this._m,'zoom_changed',()=>self.fire('zoomend'));
+  // 확대·축소 버튼 (Leaflet 기본처럼 왼쪽 위)
+  const z=document.createElement('div');z.className='leaflet-bar nvzoom';z.innerHTML='<a href="#" title="확대">+</a><a href="#" title="축소">−</a>';
+  z.children[0].onclick=e=>{e.preventDefault();self._m.setZoom(self._m.getZoom()+1,true)};z.children[1].onclick=e=>{e.preventDefault();self._m.setZoom(self._m.getZoom()-1,true)};
+  stopProp(z);this._corners.topleft.appendChild(z)}
+Map.prototype.getContainer=function(){return this._c};
+Map.prototype.setView=function(ll,z,o){const c=toLL(arr(ll));if(z==null)z=this._m.getZoom();if(o&&o.animate===false){this._m.setCenter(c);this._m.setZoom(z,false)}else{if(z===this._m.getZoom())this._m.panTo(c);else this._m.morph(c,z)}return this};
+Map.prototype.panTo=function(ll){this._m.panTo(toLL(arr(ll)));return this};
+Map.prototype.getZoom=function(){return this._m.getZoom()};
+Map.prototype.setZoom=function(z){this._m.setZoom(z,true);return this};
+Map.prototype.getCenter=function(){return fromLL(this._m.getCenter())};
+Map.prototype.fitBounds=function(b,o){if(!(b instanceof Bounds))b=new Bounds(b);if(!b.isValid())return this;const p=o&&o.padding||[0,0];
+  if(b.n-b.s<1e-7&&b.e-b.w<1e-7){this.setView([b.s,b.w],o&&o.maxZoom||17,{animate:false});return this}
+  this._m.fitBounds(b.nv(),{top:p[1],right:p[0],bottom:p[1],left:p[0]});
+  if(o&&o.maxZoom&&this._m.getZoom()>o.maxZoom)this._m.setZoom(o.maxZoom,false);return this};
+Map.prototype.getBounds=function(){const b=this._m.getBounds();const sw=b.getSW(),ne=b.getNE();return new Bounds([[sw.lat(),sw.lng()],[ne.lat(),ne.lng()]])};
+Map.prototype.addLayer=function(l){l.addTo(this);return this};
+Map.prototype.removeLayer=function(l){if(l)l.remove();return this};
+Map.prototype.hasLayer=function(l){return !!(l&&l._map===this)};
+Map.prototype.invalidateSize=function(){try{if(this._m.autoResize)this._m.autoResize();else{const r=this._c.getBoundingClientRect();this._m.setSize(new (N().Size)(r.width,r.height))}}catch(e){}return this};
+Map.prototype.closePopup=function(){window.__nvClose();return this};
+Map.prototype.setMapType=function(t){this._m.setMapTypeId(N().MapTypeId[t]);return this};
+// ---------- 지도 종류(일반/위성/위성+지명) ----------
+function MapType(t){this.t=t}
+MapType.prototype.addTo=function(m){m.setMapType(this.t);m._base=this;return this};
+// ---------- 컨트롤 ----------
+function stopProp(el){['click','dblclick','mousedown','pointerdown','touchstart','wheel','contextmenu'].forEach(k=>el.addEventListener(k,e=>e.stopPropagation()))}
+const Control={extend(proto){const C=function(o){this.options=Object.assign({},proto.options||{},o||{})};Object.assign(C.prototype,proto);
+  C.prototype.addTo=function(m){this._map=m;this._cont=this.onAdd(m);const cn=m._corners[this.options.position||'topright'];cn.appendChild(this._cont);return this};
+  C.prototype.getContainer=function(){return this._cont};C.prototype.remove=function(){if(this._cont)this._cont.remove();return this};return C}};
+function LayersControl(bases){this.bases=bases}
+LayersControl.prototype.addTo=function(m){const c=document.createElement('div');c.className='leaflet-bar nvmt';const names=Object.keys(this.bases);
+  const sync=()=>[...c.children].forEach(a=>a.classList.toggle('on',this.bases[a.dataset.n]===m._base));
+  names.forEach(n=>{const a=document.createElement('a');a.href='#';a.dataset.n=n;a.textContent=n.replace(' 지도','');a.title=n;a.onclick=e=>{e.preventDefault();this.bases[n].addTo(m);sync();m.fire('baselayerchange',{name:n})};c.appendChild(a)});
+  stopProp(c);m._corners.topright.appendChild(c);sync();this._cont=c;return this};
+LayersControl.prototype.getContainer=function(){return this._cont};
+// ---------- L ----------
+window.L={
+  map:(id,o)=>new Map(id,o),layerGroup:ls=>{const g=new Group();(ls||[]).forEach(l=>g.addLayer(l));return g},featureGroup:ls=>{const g=new Group();(ls||[]).forEach(l=>g.addLayer(l));return g},
+  polyline:(ll,o)=>new Polyline(ll,o),circle:(ll,o)=>new Circle(ll,o),marker:(ll,o)=>new Marker(ll,o),divIcon:o=>new DivIcon(o),
+  latLngBounds:(a,b)=>new Bounds(b?[a,b]:a),latLng:(a,b)=>({lat:a,lng:b}),mapType:t=>new MapType(t),
+  control:{layers:b=>new LayersControl(b)},Control,
+  DomUtil:{create(t,c,p){const e=document.createElement(t);if(c)e.className=c;if(p)p.appendChild(e);return e}},
+  DomEvent:{on(el,t,f){t.split(' ').forEach(k=>el.addEventListener(k,f));return this},off(el,t,f){t.split(' ').forEach(k=>el.removeEventListener(k,f));return this},
+    preventDefault(e){e.preventDefault()},stopPropagation(e){e.stopPropagation()},disableClickPropagation(el){stopProp(el)},disableScrollPropagation(el){el.addEventListener('wheel',e=>e.stopPropagation())}}
+};
+})();
+</script>
 <style>
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1c1c1c;display:grid;grid-template-columns:410px 1fr;height:100vh}
 #side{display:flex;flex-direction:column;border-right:1px solid #ddd;min-height:0;background:#fafaf8}
@@ -164,6 +316,18 @@ body.measuring #atoast{top:60px}
 #det ol.gl li{grid-template-columns:28px 1fr;cursor:pointer}#det ol.gl li span.n{width:24px;height:24px;margin-top:0;border-radius:50%;font-size:10.5px}
 #det .gp2{color:#b26a00}
 #gp .gb{width:28px;height:28px;border-radius:50%}
+
+/* ===== 네이버 지도용 (Leaflet 기본 모양 대신) ===== */
+.lc-corner{position:absolute;z-index:1000;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.lc-corner>*{pointer-events:auto}
+.lc-topleft{left:10px;top:10px}.lc-topright{right:10px;top:10px;align-items:flex-end}.lc-bottomleft{left:10px;bottom:24px}.lc-bottomright{right:10px;bottom:24px;align-items:flex-end}
+.leaflet-bar{background:#fff;border-radius:4px;box-shadow:0 1px 5px rgba(0,0,0,.45);overflow:hidden}
+.leaflet-bar a{display:block;width:34px;height:34px;line-height:34px;text-align:center;color:#222;text-decoration:none;font:700 18px/34px sans-serif;border-bottom:1px solid #ccc;background:#fff}
+.leaflet-bar a:last-child{border-bottom:0}.leaflet-bar a:hover{background:#f4f4f4}
+.nvmt{display:flex;flex-direction:row}.nvmt a{width:auto;padding:0 9px;font:600 12.5px/34px "Malgun Gothic",sans-serif;border-bottom:0;border-right:1px solid #ccc}.nvmt a:last-child{border-right:0}
+.nvmt a.on{background:#1f4e79;color:#fff}
+.nvpop{position:relative;padding-right:18px!important}.nvpop .nvx{position:absolute;right:4px;top:0;color:#888;text-decoration:none;font:700 17px/1 sans-serif}
+.nvm{cursor:pointer}
 </style></head><body>
 <div id="side"><div id="hnd" title="끌어서 지도 크기 조절 · 누르면 크게/작게"><span></span><small>끌어서 지도 크기 조절</small></div><div id="hd"><h1 id="ttl">대전당진선 신축이음 교량 · 회차 루트</h1>
 <select id="dirSel" class="dsel" aria-label="노선·방향 선택"><optgroup label="대전당진선"><option value="대전">대전당진선 · 대전방향</option><option value="당진">대전당진선 · 당진방향</option></optgroup><optgroup label="평택제천선"><option value="제천">평택제천선 · 제천방향</option></optgroup></select>
@@ -175,7 +339,7 @@ body.measuring #atoast{top:60px}
 <div id="lhint" style="font-size:12px;color:#555;margin-top:4px">교량을 누르면 <b>지나쳤을 때 회차 루트</b>가 지도에 그려집니다.</div></div></div>
 <div id="det"></div>
 <div id="body"></div>
-<div id="foot" class="ft">교량: 도로공사 「교량 통합 현황」(2025) · 조사대상: 1102 파일 · IC: 도로공사 「고속도로 교차로 현황」(2026.7) · 위치: OSM+이정 보간 · 배경지도 © 국토교통부 브이월드</div></div>
+<div id="foot" class="ft">교량: 도로공사 「교량 통합 현황」(2025) · 조사대상: 1102 파일 · IC: 도로공사 「고속도로 교차로 현황」(2026.7) · 위치: OSM+이정 보간 · 배경지도 © NAVER Corp.</div></div>
 <div id="map"></div>
 <script>
 {
@@ -194,17 +358,14 @@ const PJ={"line":[[37.052933,126.893773],[37.052165,126.89703],[37.04959,126.907
 D['제천']=PJ.bridges.map(b=>({no:b.no,km:b.km,name:b.name,div:'제천방향',sec:'',jt:b.jt,type:'본선교량',len:b.len,sup:b.sup,grade:'',fr:b.ic,to:b.jc,lat:b.st[0],lng:b.st[1],
   acc:b.ss===2?'OSM 교량명 일치':b.ss===1?'OSM 교량 구간(이정 근접)':'이정(A1) 계산',sv:true,pk:b.km,pts:'',sn:b.sn,f:b.f,fn:b.fn,gapx:b.gapx,st:b.st,en:b.en,ss:b.ss>0?1:0}));
 const ICS={'대전':D.ics,'당진':D.ics,'제천':PJ.ics.map(c=>({...c,k:/JCT/.test(c.n)?'JCT':'IC',d:''}))};
-const RT={'대전':{route:'대전당진선',dn:'대전방향',foot:'교량: 도로공사 「교량 통합 현황」(2025) · 조사대상: 1102 파일 · IC: 도로공사 「고속도로 교차로 현황」(2026.7) · 위치: OSM+이정 보간 · 배경지도 © 국토교통부 브이월드'},
-  '당진':{route:'대전당진선',dn:'당진방향'},'제천':{route:'평택제천선',dn:'제천방향',gen:1,foot:'교량·폴더: 조사 순서 파일(00_폴더목록) · 노선·IC: OpenStreetMap · 위치: OSM 교량 구간+이정(A1) · 배경지도 © 국토교통부 브이월드'}};
+const RT={'대전':{route:'대전당진선',dn:'대전방향',foot:'교량: 도로공사 「교량 통합 현황」(2025) · 조사대상: 1102 파일 · IC: 도로공사 「고속도로 교차로 현황」(2026.7) · 위치: OSM+이정 보간 · 배경지도 © NAVER Corp.'},
+  '당진':{route:'대전당진선',dn:'당진방향'},'제천':{route:'평택제천선',dn:'제천방향',gen:1,foot:'교량·폴더: 조사 순서 파일(00_폴더목록) · 노선·IC: OpenStreetMap · 위치: OSM 교량 구간+이정(A1) · 배경지도 © NAVER Corp.'}};
 RT['당진'].foot=RT['대전'].foot;const LEG=['#ff8c00','#222222','#00a8e8'];
 const map=L.map('map');
-// 배경지도: 국토교통부 브이월드(VWorld) WMTS — 인증키는 qkr82828-web.github.io 용
-const VW_KEY='2C3D30BE-EF59-4B78-84D7-5CFB3237DE49',vw=(l,ext,z)=>L.tileLayer('https://api.vworld.kr/req/wmts/1.0.0/'+VW_KEY+'/'+l+'/{z}/{y}/{x}.'+ext,{maxZoom:20,maxNativeZoom:19,minZoom:6,zIndex:z||1,attribution:'© 국토교통부 브이월드'});
-// 위성·위성+지명은 위성 타일 층을 따로 둠(한 층을 같이 쓰면 바꿀 때 위성 사진이 빠지는 문제). 지명(Hybrid)은 항상 위성 위(zIndex 2)
-const st=vw('Base','png'),sat=vw('Satellite','jpeg'),sat2=vw('Satellite','jpeg'),hyb=vw('Hybrid','png',2);
-const BASES={'일반 지도':st,'위성+지명':L.layerGroup([sat2,hyb]),'위성':sat};
+// 배경지도: 네이버 지도 (일반 / 위성 / 위성+지명)
+const BASES={'일반 지도':L.mapType('NORMAL'),'위성+지명':L.mapType('HYBRID'),'위성':L.mapType('SATELLITE')};
 {let b='일반 지도';try{const v=localStorage.getItem('baseMap');if(BASES[v])b=v}catch(e){}BASES[b].addTo(map)}
-L.control.layers(BASES,null,{collapsed:true,autoZIndex:false}).addTo(map);
+L.control.layers(BASES).addTo(map);
 // 새로고침 버튼(오른쪽 맨 위): 앱을 껐다 켜지 않아도 최신 화면·노선으로 다시 불러옴 (주소에 v=시각을 붙여 예전 화면 기억을 건너뜀)
 {const RC=L.Control.extend({options:{position:'topright'},onAdd(){const c=L.DomUtil.create('div','leaflet-bar gbar rbar'),a=L.DomUtil.create('a','',c);a.title='새로고침 (최신 화면·노선 다시 받기)';a.innerHTML='↻';a.href='#';
   L.DomEvent.disableClickPropagation(c);L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);a.classList.add('wait');
@@ -220,7 +381,7 @@ const vis=k=>!!(k&&D[k]&&RT[k]&&(BUILTIN||RT[k].user));
 const firstVis=()=>[...$('dirSel').querySelectorAll('option')].map(o=>o.value).find(vis)||null;
 function setTitle(){
   const nr=$('noRt');if(nr)nr.style.display=dir?'none':'';
-  if(!dir){const t='신축이음 교량 조사 지도';$('ttl').textContent=t;document.title=t;$('foot').textContent='배경지도 © 국토교통부 브이월드';$('dirSel').value='';return}
+  if(!dir){const t='신축이음 교량 조사 지도';$('ttl').textContent=t;document.title=t;$('foot').textContent='배경지도 © NAVER Corp.';$('dirSel').value='';return}
   const t=RT[dir].route+' 신축이음 교량 · 회차 루트';$('ttl').textContent=t;document.title=t;$('foot').textContent=RT[dir].foot;$('dirSel').value=dir}
 const $=id=>document.getElementById(id);
 let ROUTES_LOADING=true;   // 저장 서버(구글 Apps Script)에서 노선을 받는 중 (보통 5~10초)
@@ -739,7 +900,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-08c';
+const PAGE_VER='2026-12-09nv';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -902,7 +1063,7 @@ function addRoute(R){
   D[id]=R.bridges.map(b=>({no:b.no,km:b.km,name:b.name,div:R.dn,sec:'',jt:b.jt,type:'본선교량',len:b.len,sup:b.sup,grade:'',fr:b.ic,to:b.jc,lat:b.st[0],lng:b.st[1],
     acc:b.ss===3?'직접 수정':b.ss===2?'OSM 교량명 일치':b.ss===1?'OSM 교량 구간(이정 근접)':'이정(A1) 계산',sv:true,pk:b.km,pts:'',sn:b.sn,f:b.f,fn:b.fn,gapx:b.gapx,st:b.st,en:b.en,ss:b.ss>0?1:0}));
   lines[id]=R.line;ICS[id]=R.ics.map(c=>({...c,k:/JCT/.test(c.n)?'JCT':'IC',d:''}));
-  RT[id]={route:R.route,dn:R.dn,gen:1,user:1,foot:'교량·폴더: '+(R.src||'첨부 파일')+' · 노선·IC: OpenStreetMap · 위치: OSM 교량 구간+이정(A1) · 배경지도 © 국토교통부 브이월드'};
+  RT[id]={route:R.route,dn:R.dn,gen:1,user:1,foot:'교량·폴더: '+(R.src||'첨부 파일')+' · 노선·IC: OpenStreetMap · 위치: OSM 교량 구간+이정(A1) · 배경지도 © NAVER Corp.'};
   const sel=$('dirSel');let og=[...sel.querySelectorAll('optgroup')].find(o=>o.label===R.route);if(!og){og=document.createElement('optgroup');og.label=R.route;sel.appendChild(og)}
   let op=sel.querySelector('option[value="'+id+'"]');if(!op){op=document.createElement('option');op.value=id;og.appendChild(op)}
   op.textContent=R.route+' · '+R.dn+(R.draft?' (이 기기만)':'');
