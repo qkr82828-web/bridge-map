@@ -13,7 +13,7 @@ main{flex:1;display:flex;min-height:0}
 #map{flex:1;min-height:0}
 .it{padding:7px 9px;border-bottom:1px solid #e0e0e0;cursor:pointer}
 .it.on{background:#e3f2fd}.it:hover{background:#f1f8ff}
-.t{font-weight:600}.sev1{color:#c62828}.sev2{color:#777}
+.t{font-weight:600}.sev1{color:#c62828}.sev3{color:#1565c0}.sev2{color:#777}
 .fl{font-size:12.5px;color:#444;margin-top:2px}.fl span{display:inline-block;background:#fff3e0;border:1px solid #ffcc80;border-radius:3px;padding:0 4px;margin:1px 3px 1px 0}
 .cv{font-size:12.5px;margin-top:3px;background:#e8f5e9;border-left:3px solid #43a047;padding:2px 5px}
 .cv.x{background:#ffebee;border-color:#e53935}.cv.q{background:#fffde7;border-color:#fbc02d}
@@ -31,7 +31,7 @@ header .s:last-child{display:none}header{padding:5px 8px}.tb{padding:4px 6px;gap
 </style></head><body>
 <header><b>핀 검사 결과 · 테스트 페이지</b> <span class="s" id="hs"></span><div class="s">실제 지도·서버에는 아무것도 바뀌지 않았습니다. 여기서 누른 판정은 이 기기에만 저장되고, '판정 내보내기'로 보내주시면 그대로 고칩니다.</div></header>
 <div class="tb">
-<select id="fs"><option value="1">중요만</option><option value="2">참고만</option><option value="0">전체</option></select>
+<select id="fs"><option value="1">중요만</option><option value="2">참고만</option><option value="3">위성 확인 대상(1,067)</option><option value="0">전체</option></select>
 <select id="fk"><option value="">모든 종류</option></select>
 <select id="fr"><option value="">모든 노선</option></select>
 <select id="fm"><option value="">내 판정 전체</option><option value="-">아직 안 봄</option><option value="ok">맞음</option><option value="bad">틀림</option><option value="prop">제안대로</option></select>
@@ -53,14 +53,14 @@ function init(){
   fetch('chk.json?t='+Date.now()).then(r=>r.json()).then(d=>{DATA=d;
     const ks=new Set(),rs=new Set();d.items.forEach(o=>{o.F.forEach(f=>ks.add(f[0]));rs.add(o.route+' · '+o.dn)});
     Object.keys(KIND).filter(k=>ks.has(k)).forEach(k=>fk.add(new Option(KIND[k],k)));[...rs].sort().forEach(r=>fr.add(new Option(r,r)));
-    const s1=d.items.filter(o=>o.sev==1).length;hs.textContent=`전체 핀 ${d.total}개 중 중요 ${s1}개 · 참고 ${d.items.length-s1}개 (${d.made} 검사)`;
+    const s1=d.items.filter(o=>o.sev==1).length;const s2=d.items.filter(o=>o.sev==2).length,rv=d.items.filter(o=>o.rv).length;hs.textContent=`전체 핀 ${d.total}개 · 중요 ${s1} · 참고 ${s2} · 위성 확인 대상 ${rv}`;
     [fs,fk,fr,fm].forEach(e=>e.onchange=draw);draw()})}
 function mine(o){return MY[o.k]||{}}
 function draw(){
   const s=+fs.value,k=fk.value,r=fr.value,m=fm.value;
-  VIS=DATA.items.filter(o=>(!s||o.sev==s)&&(!k||o.F.some(f=>f[0]==k))&&(!r||o.route+' · '+o.dn==r)&&(!m||(m=='-'?!mine(o).v:mine(o).v==m)));
+  VIS=DATA.items.filter(o=>(!s||(s==3?o.rv:o.sev==s))&&(!k||o.F.some(f=>f[0]==k))&&(!r||o.route+' · '+o.dn==r)&&(!m||(m=='-'?!mine(o).v:mine(o).v==m)));
   const done=DATA.items.filter(o=>mine(o).v).length;cnt.textContent=`${VIS.length}개 표시 · 판정 ${done}개`;
-  list.innerHTML=VIS.map((o,i)=>{const my=mine(o);return `<div class="it" data-i="${i}"><div class="t"><span class="sev${o.sev}">${o.sev==1?'중요':'참고'}</span> ${esc(o.route)} ${esc(o.dn)} · ${esc(o.name)}</div>
+  list.innerHTML=VIS.map((o,i)=>{const my=mine(o);return `<div class="it" data-i="${i}"><div class="t"><span class="sev${o.sev}">${o.sev==1?'중요':o.sev==2?'참고':'확인대상'}${o.rv=='표본'?' (표본)':''}</span> ${esc(o.route)} ${esc(o.dn)} · ${esc(o.name)}</div>
   <div class="fl">${o.km!=null?o.km+'km · ':''}${o.len?o.len+'m · ':''}${o.ss==3?'팀 직접수정 핀 · ':''}${o.F.map(f=>'<span>'+esc(KIND[f[0]]||f[0])+'</span>').join('')}${o.prop?'<span style="background:#e3f2fd;border-color:#90caf9">고칠 위치 제안</span>':''}</div>
   ${o.cv?`<div class="cv ${o.cv[0]=='틀림'?'x':o.cv[0]=='애매'?'q':''}">위성 확인(Claude): ${esc(o.cv)}</div>`:''}${my.v?`<div class="me">내 판정: ${{ok:'맞음',bad:'틀림',prop:'제안대로'}[my.v]}${my.m?' · '+esc(my.m):''}</div>`:''}</div>`}).join('')||'<div style="padding:14px">해당 항목 없음</div>';
   list.querySelectorAll('.it').forEach(e=>e.onclick=()=>show(+e.dataset.i));
