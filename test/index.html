@@ -25,7 +25,9 @@ main{flex:1;display:flex;min-height:0}
 .lg{font-size:12px;margin-top:4px}.lg i{display:inline-block;width:18px;height:4px;vertical-align:middle;margin:0 3px 0 8px}
 #mw{position:relative;flex:1;display:flex}
 .mt{position:absolute;right:8px;top:8px;z-index:10;display:flex;gap:2px}.mt button{padding:5px 8px;font-size:12px;border:1px solid #888;background:#fff}.mt button.on{background:#263238;color:#fff}
-@media(max-width:760px){main{flex-direction:column-reverse}#list{width:auto;height:42vh;border-right:0;border-top:1px solid #ccc}#mw{min-height:0}}
+@media(max-width:760px){main{flex-direction:column-reverse}#list{width:auto;height:30vh;border-right:0;border-top:1px solid #ccc}#mw{min-height:0}
+header .s:last-child{display:none}header{padding:5px 8px}.tb{padding:4px 6px;gap:4px}.tb select,.tb button{font-size:12px;padding:3px 4px;max-width:48%}
+#det{font-size:12px;max-height:34%;padding:5px 7px;left:4px;right:4px;bottom:4px}#det .t{font-size:13px}#det .lg{display:none}#det .bt{margin-top:4px;gap:4px}#det button{padding:4px 7px;font-size:12px}#det textarea{rows:1;height:2.2em}}
 </style></head><body>
 <header><b>핀 검사 결과 · 테스트 페이지</b> <span class="s" id="hs"></span><div class="s">실제 지도·서버에는 아무것도 바뀌지 않았습니다. 여기서 누른 판정은 이 기기에만 저장되고, '판정 내보내기'로 보내주시면 그대로 고칩니다.</div></header>
 <div class="tb">
@@ -75,7 +77,7 @@ function show(i){cur=i;const o=VIS[i];if(!o)return;
   if(o.prop)line(o.prop.st,o.prop.en,'#1e88e5','제안 위치');
   line(o.st,o.en,'#e53935','현재: '+o.name);
   const pts=[o.st,o.en].concat(o.prop?[o.prop.st,o.prop.en]:[]);const b=new naver.maps.LatLngBounds(LL(pts[0]),LL(pts[0]));pts.forEach(p=>b.extend(LL(p)));
-  map.fitBounds(b,{top:60,right:60,bottom:220,left:60});if(map.getZoom()>18)map.setZoom(18);
+  const sm=innerWidth<760;map.fitBounds(b,sm?{top:40,right:30,bottom:150,left:30}:{top:60,right:60,bottom:220,left:60});if(map.getZoom()>18)map.setZoom(18);
   const my=mine(o);
   det.style.display='block';det.innerHTML=`<div class="t">${esc(o.route)} ${esc(o.dn)} · ${esc(o.name)} <span style="font-weight:400;color:#666">${o.km!=null?o.km+'km':''} ${o.len?'· 연장 '+o.len+'m':''} ${o.ss==3?'· 팀 직접수정':''}</span></div>
   <div class="fl">${o.F.map(f=>'<div>• <b>'+esc(KIND[f[0]]||f[0])+'</b>: '+esc(f[1])+'</div>').join('')}${o.prop?'<div>• <b style="color:#1e88e5">제안</b>: '+esc(o.prop.src=='OSM'?'OSM':'국토지리정보원')+' 교량 '+esc(o.prop.nm||'')+' 위치로 옮기기</div>':''}</div>
