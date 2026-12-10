@@ -651,7 +651,7 @@ async function pinSave(){
   const fix=R=>{const b=R&&R.bridges.find(x=>x.no===r.no&&x.name===r.name);if(!b)return false;b.st=st;b.en=en;b.ss=3;return true};
   // 이 기기에만 있는 노선이면 이 기기에만 저장
   try{const dr=JSON.parse(lsGet('draftRoutes')||'[]'),di=dr.findIndex(x=>x.id===d);
-    if(di>=0&&!(USER.routes||[]).some(x=>x.id===d)){if(fix(dr[di])){lsSet('draftRoutes',JSON.stringify(dr));addRoute(dr[di]);redrawKeep();note('이 기기에만 있는 노선이라 이 기기에만 저장했습니다')}return}}catch(e){}
+    if(di>=0&&!(USER.routes||[]).some(x=>x.id===d)){if(fix(dr[di])){lsSet('draftRoutes',JSON.stringify(dr));addRoute(dr[di]);redrawKeep();note('이 기기에만 있는 노선이라 이 기기에만 저장했습니다');ovCheckAll()}return}}catch(e){}
   const R0=(USER.routes||[]).find(x=>x.id===d);if(!R0){note('⚠ 저장된 노선을 찾지 못했습니다',1);redrawKeep();return}
   const R=JSON.parse(JSON.stringify(R0));if(!fix(R)){note('⚠ 노선에서 이 교량을 찾지 못했습니다',1);redrawKeep();return}
   // 화면에는 바로 적용
@@ -660,7 +660,7 @@ async function pinSave(){
   try{const rr={...R};delete rr.saved;await gas({op:'save',route:rr});
     const S=(USER.routes||[]).find(x=>x.id===d);if(S){CACHED[d]=JSON.stringify(S);addRoute(S);if(dir===d)redrawKeep()}
     try{localStorage.setItem('routesCache',JSON.stringify(USER.routes))}catch(e){}
-    note('위치를 저장했습니다 — 팀 전체에 적용(다른 휴대폰은 새로 열면 보임)')}
+    note('위치를 저장했습니다 — 팀 전체에 적용(다른 휴대폰은 새로 열면 보임)');ovCheckAll()}
   catch(e){note('⚠ 위치 저장 실패: '+e.message+' — 지금 이 화면에만 적용됨',1)}}
 
 /* ===== 400m 묶음 =====
@@ -1033,6 +1033,7 @@ async function loadUserRoutes(){
       try{localStorage.setItem('routesCache',JSON.stringify(USER.routes))}catch(e){}}}catch(e){}
   try{JSON.parse(lsGet('draftRoutes')||'[]').forEach(R=>{if(!(USER.routes||[]).some(x=>x.id===R.id)){R.draft=1;addRoute(R)}})}catch(e){}
   ROUTES_LOADING=false;const nr=$('noRt');if(nr)nr.textContent='노선 없음 — "노선 추가"에서 만드세요';
+  ovCheckAll();
 }
 const loadScript=u=>new Promise((ok,no)=>{if(document.querySelector('script[src="'+u+'"]'))return ok();const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('엑셀 읽기 라이브러리를 불러오지 못했습니다(인터넷 확인)'));document.head.appendChild(s)});
 function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}if(f!==''||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>String(x).trim()!==''))}
@@ -1104,19 +1105,43 @@ function tableToBridges(rows){
 let COORDS=null,JOINTS=null;
 /* 겹치는 교량 팝업: 노선을 만든 뒤 위치가 겹치는 교량이 있으면 화면 위쪽에 띄움. 항목을 누르면 그 위치로 지도 이동 */
 const OVL=[];
-function overlapPopup(list,rid){
+function overlapPopup(list,rid,mode){
   let w=$('ovw');if(!w){w=document.createElement('div');w.id='ovw';document.body.appendChild(w)}
-  w.innerHTML='<div class="ovc"><div class="ovh">⚠ 겹치는 교량이 있습니다 <span>'+list.length+'쌍</span></div>'+
-    '<p>아래 교량들은 지도에서 위치가 서로 겹칩니다. 저장하기 전에 위치를 확인하세요.</p><ol>'+
-    list.map((o,i)=>'<li data-i="'+i+'"><b>'+esc(o.a)+'</b> ↔ <b>'+esc(o.b)+'</b><small>'+o.m+' m 겹침 · 눌러서 지도에서 보기</small></li>').join('')+
+  w.innerHTML='<div class="ovc"><div class="ovh">⚠ '+(mode==='all'?'위치가 겹치는 핀이 있습니다':'겹치는 교량이 있습니다')+' <span>'+list.length+'쌍</span></div>'+
+    '<p>'+(mode==='all'?'저장된 노선에서 아래 교량 핀이 서로 겹칩니다. 눌러서 위치를 확인하세요.':'아래 교량들은 지도에서 위치가 서로 겹칩니다. 저장하기 전에 위치를 확인하세요.')+'</p><ol>'+
+    list.map((o,i)=>'<li data-i="'+i+'"><b>'+esc(o.a)+'</b> ↔ <b>'+esc(o.b)+'</b><small>'+(o.rn?esc(o.rn)+' · ':'')+(o.m>5?o.m+' m 겹침':'같은 자리')+' · 눌러서 지도에서 보기</small></li>').join('')+
     '</ol><div class="ovb"><button class="ab2" id="ovClose">닫기</button><button class="ab" id="ovGo">첫 번째 위치 보기</button></div></div>';
-  w.style.display='flex';
-  const go=i=>{const o=list[i];if(!o)return;w.style.display='none';
-    if(rid&&dir!==rid&&D[rid]){$('dirSel').value=rid;$('dirSel').dispatchEvent(new Event('change'))}
+  w.dataset.k=mode||'';w.style.display='flex';
+  const go=i=>{const o=list[i];if(!o)return;w.style.display='none';const r2=o.rid||rid;
+    if(r2&&dir!==r2&&D[r2]){$('dirSel').value=r2;$('dirSel').dispatchEvent(new Event('change'))}
     $('tabs').querySelector('[data-t="list"]').click();setTimeout(()=>{map.setView(o.pt,17);if(isPhone&&isPhone())setMH(window.innerHeight*.6)},50)};
   w.querySelectorAll('li[data-i]').forEach(li=>li.onclick=()=>go(+li.dataset.i));
   $('ovGo').onclick=()=>go(0);$('ovClose').onclick=()=>w.style.display='none';
 }
+/* 저장된 노선 전체에서 위치가 겹치는 교량 핀 찾기 — 지도를 열 때, 서버 노선이 바뀔 때, 핀을 옮긴 뒤.
+   각 핀의 시점·종점을 노선 선 위 거리로 바꿔, 모든 쌍을 비교(바로 옆뿐 아니라 긴 교량이 덮는 경우도).
+   이름만 괄호가 다른 쌍둥이 교량은 뺌. 5m 넘게 겹치거나 같은 자리(5m 이내)면 겹침. */
+function ovFind(R){
+  const Ln=R&&R.line;if(!Ln||Ln.length<2||!R.bridges)return[];
+  const k=Math.cos(Ln[0][0]*Math.PI/180),P=Ln.map(p=>[p[1]*111320*k,p[0]*110540]),C=[0];
+  for(let i=1;i<P.length;i++)C.push(C[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+  const prj=ll=>{const x=ll[1]*111320*k,y=ll[0]*110540;let b=1e18,s=0;
+    for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],dx=c[0]-a[0],dy=c[1]-a[1],l2=dx*dx+dy*dy||1;let t=((x-a[0])*dx+(y-a[1])*dy)/l2;t=t<0?0:t>1?1:t;
+      const ex=a[0]+t*dx-x,ey=a[1]+t*dy-y,d=ex*ex+ey*ey;if(d<b){b=d;s=C[i-1]+t*Math.sqrt(l2)}}return s};
+  // 순환선처럼 선의 시작·끝이 만나는 곳에서는 시점·종점이 선의 양 끝으로 갈라질 수 있음 → 실제 길이보다 훨씬 길면 시점에서 실제 길이만큼으로 봄
+  const B=R.bridges.filter(b=>b&&b.st&&b.en).map(b=>{const a=prj(b.st),z=prj(b.en),g=Math.hypot((b.en[1]-b.st[1])*111320*k,(b.en[0]-b.st[0])*110540);
+    let s0=Math.min(a,z),s1=Math.max(a,z);if(s1-s0>g*2+200){s0=a;s1=a+g}return{b,s0,s1}}).sort((u,v)=>u.s0-v.s0),out=[];
+  for(let i=0;i<B.length;i++){const p=B[i];for(let j=i+1;j<B.length&&B[j].s0<Math.max(p.s1-5,p.s0+5);j++){const x=B[j];
+    if(nmS(p.b.name)===nmS(x.b.name))continue;
+    out.push({rid:R.id,rn:(R.route||'')+' '+(R.dn||''),a:p.b.name,b:x.b.name,m:Math.max(0,Math.round(Math.min(p.s1,x.s1)-x.s0)),pt:x.b.st})}}
+  return out}
+let OV_SIG=null;
+function ovCheckAll(force){try{
+  const rs=[...(USER.routes||[])];try{JSON.parse(lsGet('draftRoutes')||'[]').forEach(R=>{if(!rs.some(x=>x.id===R.id))rs.push(R)})}catch(e){}
+  const all=[];rs.forEach(R=>{try{all.push(...ovFind(R))}catch(e){}});window.OVALL=all;
+  const sig=all.map(o=>o.rid+'|'+o.a+'|'+o.b).sort().join('\n');
+  if(!all.length){OV_SIG=sig;const w=$('ovw');if(w&&w.dataset.k==='all')w.style.display='none';return}
+  if(sig===OV_SIG&&!force)return;OV_SIG=sig;overlapPopup(all,null,'all')}catch(e){}}
 async function jointsIndex(){if(JOINTS)return JOINTS;const j=await (await fetch('joints.json')).json();const m={};j.rows.forEach(r=>{(m[r[0]]=m[r[0]]||[]).push(r)});return JOINTS=m}
 // 국토지리정보원 연속수치지형도(1:5000) 교량 도형 중 고속도로 위 교량: [이름, 연장, 한쪽 끝, 다른 끝]
 let NGII=null;async function ngiiIndex(){if(NGII)return NGII;try{NGII=await (await fetch('ngii_br.json?v='+PAGE_VER)).json()}catch(e){NGII=[]}return NGII}
