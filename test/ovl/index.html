@@ -1128,7 +1128,9 @@ function ovFind(R){
   const prj=ll=>{const x=ll[1]*111320*k,y=ll[0]*110540;let b=1e18,s=0;
     for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],dx=c[0]-a[0],dy=c[1]-a[1],l2=dx*dx+dy*dy||1;let t=((x-a[0])*dx+(y-a[1])*dy)/l2;t=t<0?0:t>1?1:t;
       const ex=a[0]+t*dx-x,ey=a[1]+t*dy-y,d=ex*ex+ey*ey;if(d<b){b=d;s=C[i-1]+t*Math.sqrt(l2)}}return s};
-  const B=R.bridges.filter(b=>b&&b.st&&b.en).map(b=>{const a=prj(b.st),z=prj(b.en);return{b,s0:Math.min(a,z),s1:Math.max(a,z)}}).sort((u,v)=>u.s0-v.s0),out=[];
+  // 순환선처럼 선의 시작·끝이 만나는 곳에서는 시점·종점이 선의 양 끝으로 갈라질 수 있음 → 실제 길이보다 훨씬 길면 시점에서 실제 길이만큼으로 봄
+  const B=R.bridges.filter(b=>b&&b.st&&b.en).map(b=>{const a=prj(b.st),z=prj(b.en),g=Math.hypot((b.en[1]-b.st[1])*111320*k,(b.en[0]-b.st[0])*110540);
+    let s0=Math.min(a,z),s1=Math.max(a,z);if(s1-s0>g*2+200){s0=a;s1=a+g}return{b,s0,s1}}).sort((u,v)=>u.s0-v.s0),out=[];
   for(let i=0;i<B.length;i++){const p=B[i];for(let j=i+1;j<B.length&&B[j].s0<Math.max(p.s1-5,p.s0+5);j++){const x=B[j];
     if(nmS(p.b.name)===nmS(x.b.name))continue;
     out.push({rid:R.id,rn:(R.route||'')+' '+(R.dn||''),a:p.b.name,b:x.b.name,m:Math.max(0,Math.round(Math.min(p.s1,x.s1)-x.s0)),pt:x.b.st})}}
