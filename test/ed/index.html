@@ -696,7 +696,6 @@ async function pinDel(d,no,nm){
   map.closePopup();
   const ok=await routeSave(d,R=>{const j=R.bridges.findIndex(b=>sameB(b,no,nm));if(j<0)return;const bb=R.bridges[j];R.bridges.splice(j,1);
     R.del=(Array.isArray(R.del)?R.del:[]).concat([{t:Date.now(),i:j,b:bb}]).slice(-100)},'「'+b0.name+'」 삭제를');
-  if(ok!==false){const a=pdBak();a.push({t:Date.now(),d,i,b:b0});lsSet(PDK,JSON.stringify(a.slice(-30)))}
   try{ovCheckAll()}catch(e){}if(EDIT)redrawKeep()}
 async function pinDelUndo(d){
   const a=pdBak();let k=-1;for(let j=a.length-1;j>=0;j--)if(a[j].d===d){k=j;break}
@@ -753,8 +752,8 @@ async function addSave(){
    🗂 삭제 기록: 지운 핀 목록(새것 먼저) → [지도] 위치 보기 / [되살리기] 하나씩. 편집 중 지도에는 지운 자리 빨간 ✕ */
 function delList(d){const R=routeOf(d);if(!R)return [];const has=b=>R.bridges.some(x=>sameB(x,b.no,b.name));
   const S=(Array.isArray(R.del)?R.del:[]).filter(x=>x&&x.b&&x.t).map(x=>({src:'s',t:+x.t,b:x.b}));
-  const seen=new Set(S.map(x=>x.t+'|'+x.b.name));
-  const Lc=pdBak().filter(x=>x.d===d&&x.b&&!seen.has(x.t+'|'+x.b.name)).map(x=>({src:'l',t:+x.t,b:x.b}));
+  const seen=new Set(S.map(x=>x.b.no+'|'+x.b.name));
+  const Lc=pdBak().filter(x=>x.d===d&&x.b&&!seen.has(x.b.no+'|'+x.b.name)).map(x=>({src:'l',t:+x.t,b:x.b}));
   return S.concat(Lc).map(x=>({...x,ex:has(x.b)})).sort((a,b)=>b.t-a.t)}
 const tFull=ms=>{try{const t=new Date(ms),p=n=>String(n).padStart(2,'0');return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())+' '+p(t.getHours())+':'+p(t.getMinutes())}catch(e){return ''}};
 function dlg(title,body,foot){let w=$('dlg');if(w)w.remove();w=document.createElement('div');w.id='dlg';
