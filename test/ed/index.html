@@ -285,6 +285,15 @@ body.measuring #atoast{top:60px}
 .pin.add{background:#00a86b!important;color:#fff;font-weight:900}
 .edl{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.pdel{border:1px solid #e0a0a0;background:#fff5f5;color:#b42318;border-radius:6px;padding:3px 7px;font-size:11.5px;cursor:pointer}
 .pdel.pp{display:block;margin-top:6px;font-size:13px;padding:5px 10px}
+.pin.ghost{background:#fff!important;color:#c0392b;border:2px dashed #c0392b!important;font-weight:900;opacity:.85}
+#dlg{position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+#dlg .bx{background:#fff;border-radius:12px;width:min(94vw,520px);max-height:86vh;display:flex;flex-direction:column;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13.5px}
+#dlg .hd{padding:10px 14px;border-bottom:1px solid #e3e7ec;display:flex;align-items:center;gap:8px}#dlg .hd b{flex:1;font-size:15px}
+#dlg .bd{overflow:auto;padding:6px 12px 12px}#dlg .ft{padding:8px 12px;border-top:1px solid #e3e7ec;color:#666;font-size:12px}
+#dlg .dr{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;padding:8px 4px;border-bottom:1px solid #f0f2f5}
+#dlg .dr small{display:block;color:#666;font-size:12px}#dlg .dr .bt{display:flex;gap:4px}#dlg .dr.ex{opacity:.55}
+#dlg button{font:inherit;padding:6px 10px;border-radius:7px;border:1px solid #c9d2dc;background:#fff;cursor:pointer}
+#dlg button.pri{background:#1f4e79;color:#fff;border-color:#1f4e79}#dlg .opt{display:block;width:100%;text-align:left;margin:8px 0;padding:10px 12px}
 #pebar input{width:62px;font:inherit;padding:3px;border:1px solid #bbb;border-radius:4px}#pebar .ab,#pebar .ab2{margin:6px 6px 0 0}
 #atoast{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1100;background:#c0392b;color:#fff;font:700 15px/1.3 sans-serif;padding:9px 16px;border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,.35);display:none;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
 /* 노선·방향 선택 드롭다운 */
@@ -342,7 +351,7 @@ body.measuring #atoast{top:60px}
 <select id="dirSel" class="dsel" aria-label="노선·방향 선택"><optgroup label="대전당진선"><option value="대전">대전당진선 · 대전방향</option><option value="당진">대전당진선 · 당진방향</option></optgroup><optgroup label="평택제천선"><option value="제천">평택제천선 · 제천방향</option></optgroup></select>
 <div class="seg sm" id="tabs"><button data-t="list" class="on">교량 목록</button><button data-t="add">노선 추가</button></div>
 <div id="lhd"><input id="q" type="search" autocomplete="off" placeholder="🔍 교량 검색 (교량명·신축이음형식, 다른 노선도 찾음)">
-<div id="numsw" class="numsw"><span>번호</span><button data-m="b">교량순</button><button data-m="f">조사순</button><button id="edBtn" class="edb" title="조사 순서 바꾸기 · 핀 추가·삭제">✎ 편집</button><button id="rgBtn" class="edb" title="지금 핀 위치대로 교량을 다시 묶고(400m) 노선 순서로 번호를 다시 매김">↻ 순서 재설정</button></div>
+<div id="numsw" class="numsw"><span>번호</span><button data-m="b">교량순</button><button data-m="f">조사순</button><button id="edBtn" class="edb" title="조사 순서 바꾸기 · 핀 추가·삭제">✎ 편집</button><button id="csvBtn" class="edb" title="교량 목록·KRISS 측정 결과를 CSV(엑셀) 파일로 받기">⬇ CSV</button><button id="rgBtn" class="edb" title="지금 핀 위치대로 교량을 다시 묶고(400m) 노선 순서로 번호를 다시 매김">↻ 순서 재설정</button></div>
 <div id="cnt"></div>
 <div class="lg"><span>점선=추정위치</span></div>
 <div id="lhint" style="font-size:12px;color:#555;margin-top:4px">교량을 누르면 위치와 정보가 표시됩니다.</div></div></div>
@@ -422,7 +431,7 @@ function draw(){
   // 목록 순서: 앞구간(노선 시작 분기점 ~ 1102 첫 IC)을 맨 위에 — 실제로 가장 먼저 지나는 구간. 1102 번호(sn)는 그대로
   const isF=r=>r.sec.startsWith('앞구간');
   const gen=!!RT[dir].gen;
-  if(gen&&EDIT){editUI();}
+  if(gen&&EDIT){editUI();delGhosts(dir);}
   (gen?units(dir).flatMap(g=>g.m.map(x=>x.r)):[...D[dir].filter(isF),...D[dir].filter(r=>!isF(r))]).forEach(r=>{
     const hit=(!q||qhit(r,1))&&(showAll||r.sv);
     if(isF(r)&&!pf){h+='<div class="gap">'+esc(r.sec)+' — 가장 먼저 지나는 구간 (1102 번호는 맨 끝)</div>';pf=true}
@@ -551,13 +560,13 @@ $('edBtn').addEventListener('click',()=>{if(EDIT){finishEdit();redrawKeep();retu
   EDIT=true;EDIT_DIR=dir;EDIT_SNAP=JSON.stringify(ORD[dir]||null);ESEL.clear();if(tab!=='list')$('tabs').querySelector('[data-t="list"]').click();edLayout(true);redrawKeep();$('body').scrollTop=0});
 function editUI(){
   const U=units(dir),lab=g=>g.m.length>1?(numMode==='f'?String(g.ord):NUM(g.m[0].r)+'~'+NUM(g.m[g.m.length-1].r)):String(NUM(g.m[0].r));
-  const ud=pdBak().filter(x=>x.d===dir);let h='<div class="edbar"><b>✎ 편집</b><span>순서: ① 항목을 눌러 ✔ 선택 → ② ✔된 항목을 <b>꾹 눌러</b> 위아래로 끌어 놓기<br>핀 추가: <b>지도에서 노선 위를 꾹 누르기</b>(PC: 오른쪽 클릭) → 교량명·이정·연장 입력<br>핀 삭제: 🗑 버튼(또는 핀을 눌러 나온 창의 🗑)</span><div>'+(ud.length?'<button class="ab2" id="edDelUndo">삭제 되돌리기('+esc(ud[ud.length-1].b.name)+')</button>':'')+'<button class="ab2" id="edReset">원래 순서로</button>'+(lsGet(rgKey(dir))?'<button class="ab2" id="edRgUndo">재설정 되돌리기</button>':'')+'<button class="ab" id="edDone">완료</button></div></div><div id="elist">';
+  const ud=delList(dir);let h='<div class="edbar"><b>✎ 편집</b><span>순서: ① 항목을 눌러 ✔ 선택 → ② ✔된 항목을 <b>꾹 눌러</b> 위아래로 끌어 놓기<br>핀 추가: <b>지도에서 노선 위를 꾹 누르기</b>(PC: 오른쪽 클릭) → 교량명·이정·연장 입력<br>핀 삭제: 🗑 버튼(또는 핀을 눌러 나온 창의 🗑) · 지운 핀은 🗂 삭제 기록에서 골라 되살리기(지도에 빨간 ✕)</span><div>'+(ud.length?'<button class="ab2" id="edDelUndo">🗂 삭제 기록 ('+ud.length+')</button>':'')+'<button class="ab2" id="edReset">원래 순서로</button>'+(lsGet(rgKey(dir))?'<button class="ab2" id="edRgUndo">재설정 되돌리기</button>':'')+'<button class="ab" id="edDone">완료</button></div></div><div id="elist">';
   U.forEach(g=>{const on=ESEL.has(g.key),grp=g.m.length>1;
     h+='<div class="eu'+(on?' on':'')+(grp?' eg':'')+'" data-k="'+g.key+'"><span class="ck">'+(on?'✔':'')+'</span><span class="n">'+esc(lab(g))+'</span><span class="et"><b>'+(grp?'묶음 '+g.id+' · 교량 '+g.m.length+'개':esc(g.m[0].r.name))+'</b><small>'+(grp?esc(g.m.map(x=>nmS(x.r.name)).join(' · ')):esc(g.m[0].r.jt)+' · '+g.m[0].r.km+' km')+'</small>'+(RT[dir].user?'<span class="edl">'+g.m.map(x=>'<button class="pdel" data-no="'+x.r.no+'" data-nm="'+esc(x.r.name)+'">🗑 '+esc(grp?nmS(x.r.name):'삭제')+'</button>').join('')+'</span>':'')+'</span><span class="hd">≡</span></div>'});
   $('body').innerHTML=h+'</div>';
   $('edDone').onclick=()=>{finishEdit();redrawKeep()};
   if($('edRgUndo'))$('edRgUndo').onclick=()=>regroupUndo(dir);
-  if($('edDelUndo'))$('edDelUndo').onclick=()=>pinDelUndo(dir);
+  if($('edDelUndo'))$('edDelUndo').onclick=()=>delUI(dir);
   $('edReset').onclick=()=>{if(!confirm('이 노선의 순서를 처음(조사 순서 파일) 순서로 되돌릴까요?\n(완료를 누르면 팀 전체에 적용됩니다)'))return;ESEL.clear();ordSave(dir,null);redrawKeep()};
   // 꾹 눌러 끌기: ✔된 항목을 0.35초 누르면 끌기 시작 → 빨간 선 위치에 놓음 (끌기 전 움직이면 목록 스크롤)
   const el=$('elist'),sc=$('body');let lp=null,drag=null,ins=null,lastY=0,auto=null;
@@ -683,9 +692,10 @@ async function pinDel(d,no,nm){
   const R0=routeOf(d),i=R0?R0.bridges.findIndex(b=>sameB(b,no,nm)):-1;
   if(i<0){note('⚠ 노선에서 이 교량을 찾지 못했습니다',1);return}
   const b0=R0.bridges[i];
-  if(!confirm('「'+b0.name+'」 핀을 삭제할까요?\n(이정 '+b0.km+' km · 연장 '+b0.len+' m)\n\n팀 전체에 적용됩니다. 이 기기에서는 [편집 → 삭제 되돌리기]로 되살릴 수 있습니다.'))return;
+  if(!confirm('「'+b0.name+'」 핀을 삭제할까요?\n(이정 '+b0.km+' km · 연장 '+b0.len+' m)\n\n팀 전체에 적용됩니다. 지운 핀은 [편집 → 🗂 삭제 기록]에서 누구나 골라 되살릴 수 있습니다.'))return;
   map.closePopup();
-  const ok=await routeSave(d,R=>{R.bridges=R.bridges.filter(b=>!sameB(b,no,nm))},'「'+b0.name+'」 삭제를');
+  const ok=await routeSave(d,R=>{const j=R.bridges.findIndex(b=>sameB(b,no,nm));if(j<0)return;const bb=R.bridges[j];R.bridges.splice(j,1);
+    R.del=(Array.isArray(R.del)?R.del:[]).concat([{t:Date.now(),i:j,b:bb}]).slice(-100)},'「'+b0.name+'」 삭제를');
   if(ok!==false){const a=pdBak();a.push({t:Date.now(),d,i,b:b0});lsSet(PDK,JSON.stringify(a.slice(-30)))}
   try{ovCheckAll()}catch(e){}if(EDIT)redrawKeep()}
 async function pinDelUndo(d){
@@ -737,6 +747,62 @@ async function addSave(){
   const up=e=>{act.delete(e.pointerId);stop()};window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',up,true);
   el.addEventListener('contextmenu',e=>{if(!EDIT||EDIT_DIR!==dir)return;e.preventDefault();if(t||!ok(e)){return}if(e.pointerType==='touch'||(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents))return;addAt(e.clientX,e.clientY)},true);
   map.on('dragstart',stop)})();
+
+/* ===== 삭제 기록 (팀 공용) =====
+   노선 저장 자료의 del:[{t:삭제 시각, i:원래 순서, b:교량 자료}] (최근 100개) + 이 기기에만 남은 옛 기록(pinDelBak).
+   🗂 삭제 기록: 지운 핀 목록(새것 먼저) → [지도] 위치 보기 / [되살리기] 하나씩. 편집 중 지도에는 지운 자리 빨간 ✕ */
+function delList(d){const R=routeOf(d);if(!R)return [];const has=b=>R.bridges.some(x=>sameB(x,b.no,b.name));
+  const S=(Array.isArray(R.del)?R.del:[]).filter(x=>x&&x.b&&x.t).map(x=>({src:'s',t:+x.t,b:x.b}));
+  const seen=new Set(S.map(x=>x.t+'|'+x.b.name));
+  const Lc=pdBak().filter(x=>x.d===d&&x.b&&!seen.has(x.t+'|'+x.b.name)).map(x=>({src:'l',t:+x.t,b:x.b}));
+  return S.concat(Lc).map(x=>({...x,ex:has(x.b)})).sort((a,b)=>b.t-a.t)}
+const tFull=ms=>{try{const t=new Date(ms),p=n=>String(n).padStart(2,'0');return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())+' '+p(t.getHours())+':'+p(t.getMinutes())}catch(e){return ''}};
+function dlg(title,body,foot){let w=$('dlg');if(w)w.remove();w=document.createElement('div');w.id='dlg';
+  w.innerHTML='<div class="bx"><div class="hd"><b>'+title+'</b><button id="dlgX">닫기</button></div><div class="bd">'+body+'</div>'+(foot?'<div class="ft">'+foot+'</div>':'')+'</div>';
+  document.body.appendChild(w);w.onclick=e=>{if(e.target===w)w.remove()};$('dlgX').onclick=()=>w.remove();return w}
+function delUI(d){const A=delList(d);
+  const body=A.length?A.map(x=>'<div class="dr'+(x.ex?' ex':'')+'"><div><b>'+esc(x.b.name)+'</b><small>이정 '+esc(x.b.km)+' km · 연장 '+esc(x.b.len)+' m · 폴더 '+esc(x.b.fn||x.b.f||'')+'</small><small>지운 시각 '+tFull(x.t)+(x.src==='l'?' · 이 기기 기록':'')+(x.ex?' · <b>지금 지도에 같은 핀 있음</b>':'')+'</small></div><div class="bt"><button data-dgo="'+x.t+'" data-dn="'+esc(x.b.name)+'">지도</button>'+(x.ex?'':'<button class="pri" data-drs="'+x.t+'" data-dn="'+esc(x.b.name)+'">되살리기</button>')+'</div></div>').join(''):'<p style="color:#666">이 노선에 지운 핀 기록이 없습니다.</p>';
+  const w=dlg('🗂 삭제 기록 · '+esc((RT[d]||{}).route||'')+' '+esc((RT[d]||{}).dn||'')+' ('+A.length+')',body,'되살리면 원래 위치·이정·연장·폴더 그대로 돌아갑니다(팀 전체 적용). 최근 100개까지 서버에 기록됩니다.');
+  w.querySelectorAll('[data-dgo]').forEach(b=>b.onclick=()=>{const x=A.find(y=>String(y.t)===b.dataset.dgo&&y.b.name===b.dataset.dn);w.remove();if(x&&x.b.st){map.setView(x.b.st,17);note('빨간 ✕ = 지운 「'+x.b.name+'」 자리')}});
+  w.querySelectorAll('[data-drs]').forEach(b=>b.onclick=()=>{w.remove();delRestore(d,+b.dataset.drs,b.dataset.dn)})}
+async function delRestore(d,t,nm){
+  const x=delList(d).find(y=>y.t===t&&y.b.name===nm);if(!x){note('⚠ 삭제 기록을 찾지 못했습니다',1);return}
+  if(x.ex){note('이미 지도에 같은 핀이 있습니다',1);return}
+  if(!confirm('지운 「'+x.b.name+'」 핀을 되살릴까요?\n(이정 '+x.b.km+' km · 연장 '+x.b.len+' m · '+tFull(x.t)+' 삭제)\n\n팀 전체에 적용됩니다.'))return;
+  map.closePopup();
+  const ok=await routeSave(d,R=>{if(Array.isArray(R.del))R.del=R.del.filter(y=>!(y&&+y.t===t&&y.b&&y.b.name===nm));
+    if(R.bridges.some(b=>sameB(b,x.b.no,x.b.name)))return;const B=R.bridges,s0=x.b.st?snap(d,x.b.st).s:null;
+    let i=s0==null?-1:B.findIndex(b=>b.st&&snap(d,b.st).s>s0);if(i<0)i=B.length;B.splice(i,0,x.b)},'「'+x.b.name+'」 되살리기를');
+  if(ok!==false&&x.src==='l'){const a=pdBak().filter(y=>!(y.d===d&&+y.t===t&&y.b&&y.b.name===nm));lsSet(PDK,JSON.stringify(a))}
+  try{ovCheckAll()}catch(e){}if(EDIT)redrawKeep()}
+function delGhosts(d){if(!RT[d]||!RT[d].user)return;delList(d).filter(x=>!x.ex&&x.b.st).forEach(x=>{
+  const m=L.marker(x.b.st,{icon:L.divIcon({className:'',html:'<div class="pin ghost" style="width:22px;height:22px;line-height:18px;font-size:13px">✕</div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:150}).addTo(layer);
+  m.bindPopup('<b>지운 핀: '+esc(x.b.name)+'</b><br><small>이정 '+esc(x.b.km)+' km · 연장 '+esc(x.b.len)+' m<br>'+tFull(x.t)+' 삭제</small><button class="pdel pp prs" data-t="'+x.t+'" data-dn="'+esc(x.b.name)+'" style="color:#1f4e79;border-color:#9fb6cc;background:#eef4fb">↺ 되살리기</button>')})}
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('.prs');if(!b)return;e.preventDefault();e.stopPropagation();delRestore(dir,+b.dataset.t,b.dataset.dn)},true);
+
+/* ===== CSV 내보내기 =====
+   ⬇ CSV → [이 노선] 또는 [전체 노선]. 교량 순서·폴더·이정·연장·위치·KRISS 측정 결과(상태·시각·조사명).
+   엑셀에서 한글이 깨지지 않게 UTF-8 BOM. 앱(1.4 이상)은 BridgeApp.saveFile 로 저장 위치를 골라 저장 */
+const csvQ=v=>{v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function csvRows(d){const R=routeOf(d);if(!R||!D[d])return [];try{groups(d)}catch(e){}
+  const K=(KSo()[d])||R.ks||{},ord=(()=>{try{return units(d).flatMap(g=>g.m.map(x=>x.r))}catch(e){return D[d]}})();
+  return ord.map(r=>{const s=K['F'+r.f]&&K['F'+r.f].st!=='wait'?K['F'+r.f]:null,p=a=>a&&a.length===2?[a[0],a[1]]:['',''];const st=p(r.st),en=p(r.en);
+    return [R.route,R.dn,r.on||'',r.fl||'',r.fn||r.f||'',r.name,r.km,r.len,r.jt,r.sup,(r.fr||r.to)?(r.fr||'')+' ~ '+(r.to||''):'',r.acc,st[0],st[1],en[0],en[1],s?(KS_L[s.st]||s.st).replace(/^[^가-힣A-Za-z]+/,''):'측정 없음',s?tFull(s.ms):'',s?s.name||'':'',s?s.by||'':'']})}
+const CSV_H=['노선','방향','교량순 번호','조사순 번호','폴더','교량명','이정(km)','연장(m)','신축이음','상부형식','구간','위치 근거','시작 위도','시작 경도','끝 위도','끝 경도','KRISS 측정','측정 시각','조사명','기록'];
+function fileSave(name,text){const data='﻿'+text;
+  if(window.BridgeApp&&typeof BridgeApp.saveFile==='function'){try{BridgeApp.saveFile(name,'text/csv',data);return}catch(e){}}
+  if(window.BridgeApp){note('이 앱 버전은 파일 저장이 안 됩니다 — 앱을 1.4로 업데이트하거나 크롬에서 사이트를 열어 받으세요',1);return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);note('CSV 파일을 받았습니다: '+name)}
+function csvExport(all){const ids=all?(USER.routes||[]).map(x=>x.id).filter(id=>D[id]):[dir];
+  const rows=[];ids.sort((a,b)=>((RT[a]||{}).route+(RT[a]||{}).dn).localeCompare((RT[b]||{}).route+(RT[b]||{}).dn,'ko')).forEach(id=>rows.push(...csvRows(id)));
+  if(!rows.length){note('내보낼 교량이 없습니다',1);return}
+  const t=new Date(),ymd=t.getFullYear()+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0'),R=RT[dir]||{};
+  const name=(all?'교량조사_전체노선_':'교량조사_'+(R.route||'')+'_'+(R.dn||'')+'_')+ymd+'.csv';
+  fileSave(name.replace(/[\\/:*?"<>|\s]+/g,'_'),[CSV_H].concat(rows).map(r=>r.map(csvQ).join(',')).join('\r\n'))}
+$('csvBtn').addEventListener('click',()=>{const R=RT[dir]||{},n=(USER.routes||[]).filter(x=>D[x.id]).length;
+  const w=dlg('⬇ CSV로 받기','<button class="opt pri" id="csvOne"><b>이 노선</b> — '+esc((R.route||'')+' · '+(R.dn||''))+' ('+(D[dir]||[]).length+'개 교량)</button><button class="opt" id="csvAll"><b>전체 노선</b> — '+n+'개 노선</button>',
+    '항목: 노선·방향·교량순/조사순 번호·폴더·교량명·이정·연장·신축이음·상부형식·구간·위치 근거·시작/끝 좌표·KRISS 측정 결과(상태·시각·조사명). 엑셀에서 바로 열립니다.');
+  $('csvOne').onclick=()=>{w.remove();csvExport(false)};$('csvAll').onclick=()=>{w.remove();note('전체 노선 CSV를 만드는 중…');setTimeout(()=>csvExport(true),50)}});
 
 /* ===== 400m 묶음 =====
    1102 조사 교량을 노선(진행) 순서로 놓고, 앞 교량 끝 ~ 다음 교량 시작 간격이 400m 이내면 같은 묶음.
@@ -888,7 +954,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-11ed2';
+const PAGE_VER='2026-12-11ed3';
 fetch('../../version.txt?nochk='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
