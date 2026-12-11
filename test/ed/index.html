@@ -221,7 +221,8 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 .gx{display:block;margin:4px 0 0 auto;border:1.5px solid #ff8f00;background:#fff;color:#b26a00;border-radius:12px;padding:2px 9px;font:600 11.5px/1.4 inherit;font-family:inherit;cursor:pointer}
 .it.hid{display:none}
 .grp.folded{border-bottom-style:dashed}
-.edb{margin-left:auto!important;border-color:#888!important}
+.edb{margin-left:0!important;border-color:#888!important}#edBtn{margin-left:auto!important}
+.numsw{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:3px!important}.numsw::-webkit-scrollbar{display:none}.numsw button{padding:4px 8px!important;flex:none}
 .edb.on{background:#c0392b!important;border-color:#c0392b!important;color:#fff!important}
 .edbar{position:sticky;top:0;z-index:2;background:#fff8e1;border-bottom:1px solid #f3d9b5;padding:8px 12px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .edbar>span{flex:1 1 100%;color:#7a5a20}.edbar>div{margin-left:auto}
@@ -351,7 +352,7 @@ body.measuring #atoast{top:60px}
 <select id="dirSel" class="dsel" aria-label="노선·방향 선택"><optgroup label="대전당진선"><option value="대전">대전당진선 · 대전방향</option><option value="당진">대전당진선 · 당진방향</option></optgroup><optgroup label="평택제천선"><option value="제천">평택제천선 · 제천방향</option></optgroup></select>
 <div class="seg sm" id="tabs"><button data-t="list" class="on">교량 목록</button><button data-t="add">노선 추가</button></div>
 <div id="lhd"><input id="q" type="search" autocomplete="off" placeholder="🔍 교량 검색 (교량명·신축이음형식, 다른 노선도 찾음)">
-<div id="numsw" class="numsw"><span>번호</span><button data-m="b">교량순</button><button data-m="f">조사순</button><button id="edBtn" class="edb" title="조사 순서 바꾸기 · 핀 추가·삭제">✎ 편집</button><button id="csvBtn" class="edb" title="교량 목록·KRISS 측정 결과를 CSV(엑셀) 파일로 받기">⬇ CSV</button><button id="rgBtn" class="edb" title="지금 핀 위치대로 교량을 다시 묶고(400m) 노선 순서로 번호를 다시 매김">↻ 순서 재설정</button></div>
+<div id="numsw" class="numsw"><span>번호</span><button data-m="b">교량순</button><button data-m="f">조사순</button><button id="edBtn" class="edb" title="조사 순서 바꾸기 · 핀 추가·삭제">✎ 편집</button><button id="csvBtn" class="edb" title="교량 목록·KRISS 측정 결과를 CSV(엑셀) 파일로 받기">⬇ CSV</button><button id="rgBtn" class="edb" title="지금 핀 위치대로 교량을 다시 묶고(400m) 노선 순서로 번호를 다시 매김">↻ 재설정</button></div>
 <div id="cnt"></div>
 <div class="lg"><span>점선=추정위치</span></div>
 <div id="lhint" style="font-size:12px;color:#555;margin-top:4px">교량을 누르면 위치와 정보가 표시됩니다.</div></div></div>
@@ -953,7 +954,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-11ed3';
+const PAGE_VER='2026-12-11ed4';
 fetch('../../version.txt?nochk='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
