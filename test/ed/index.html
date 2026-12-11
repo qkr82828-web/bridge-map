@@ -221,8 +221,8 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 .gx{display:block;margin:4px 0 0 auto;border:1.5px solid #ff8f00;background:#fff;color:#b26a00;border-radius:12px;padding:2px 9px;font:600 11.5px/1.4 inherit;font-family:inherit;cursor:pointer}
 .it.hid{display:none}
 .grp.folded{border-bottom-style:dashed}
-.edb{margin-left:0!important;border-color:#888!important}#edBtn{margin-left:auto!important}
-.numsw{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:3px!important}.numsw::-webkit-scrollbar{display:none}.numsw button{padding:4px 8px!important;flex:none}
+.edb{margin-left:0!important;border-color:#888!important}
+.numsw{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:4px!important}.numsw::-webkit-scrollbar{display:none}.numsw button{padding:4px 6px!important;flex:1 1 auto;text-align:center}.numsw>span{flex:none}
 .edb.on{background:#c0392b!important;border-color:#c0392b!important;color:#fff!important}
 .edbar{position:sticky;top:0;z-index:2;background:#fff8e1;border-bottom:1px solid #f3d9b5;padding:8px 12px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .edbar>span{flex:1 1 100%;color:#7a5a20}.edbar>div{margin-left:auto}
@@ -954,7 +954,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-11ed4';
+const PAGE_VER='2026-12-11ed5';
 fetch('../../version.txt?nochk='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
