@@ -703,9 +703,9 @@ function kmGuess(d,s){const P=bs(d).filter(x=>isFinite(+x.r.km)).map(x=>({s:x.s0
   let a=P[0],b=P.find(x=>Math.abs(x.s-a.s)>200)||P[1];if(Math.abs(b.s-a.s)<1)return a.k.toFixed(2);
   const v=a.k+(b.k-a.k)*(s-a.s)/(b.s-a.s);return v>=0?v.toFixed(2):''}
 let AP=null;
-function addAt(px,py){
+function addAt(cx,cy){
   if(AP||PE||!EDIT||EDIT_DIR!==dir||!RT[dir]||!RT[dir].user)return;
-  const d=dir;let p;try{const c=map._m.getProjection().fromPageXYToCoord(new naver.maps.Point(px,py));p=[c.lat(),c.lng()]}catch(e){return}
+  const d=dir;let p;try{const rc=map.getContainer().getBoundingClientRect(),c=map._m.getProjection().fromOffsetToCoord(new naver.maps.Point(cx-rc.left,cy-rc.top));p=[c.lat(),c.lng()]}catch(e){return}
   const sn=snap(d,p);if(sn.d>150){note('노선에서 '+fmtD(sn.d)+' 떨어진 곳입니다 — 노선(파란 선) 위를 꾹 누르세요',1);return}
   try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}map.closePopup();
   const max=cum(d).slice(-1)[0];AP={d,s:Math.max(0,Math.min(max-5,sn.s)),len:30};
@@ -732,10 +732,10 @@ async function addSave(){
 (function(){const el=map.getContainer(),act=new Set();let t=null,x0=0,y0=0;
   const stop=()=>{clearTimeout(t);t=null};
   const ok=e=>EDIT&&EDIT_DIR===dir&&!PE&&!AP&&!(e.target.closest&&e.target.closest('.nvm,.leaflet-bar,#pebar,#apbar,#atoast,.nvmt,button,input,a'));
-  el.addEventListener('pointerdown',e=>{act.add(e.pointerId);stop();if(act.size>1||e.button>0||!ok(e))return;x0=e.clientX;y0=e.clientY;const px=e.pageX,py=e.pageY;t=setTimeout(()=>{t=null;addAt(px,py)},700)},true);
+  el.addEventListener('pointerdown',e=>{act.add(e.pointerId);stop();if(act.size>1||e.button>0||!ok(e))return;x0=e.clientX;y0=e.clientY;const px=e.clientX,py=e.clientY;t=setTimeout(()=>{t=null;addAt(px,py)},700)},true);
   el.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>10)stop()},true);
   const up=e=>{act.delete(e.pointerId);stop()};window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',up,true);
-  el.addEventListener('contextmenu',e=>{if(!EDIT||EDIT_DIR!==dir)return;e.preventDefault();if(t||!ok(e)){return}if(e.pointerType==='touch'||(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents))return;addAt(e.pageX,e.pageY)},true);
+  el.addEventListener('contextmenu',e=>{if(!EDIT||EDIT_DIR!==dir)return;e.preventDefault();if(t||!ok(e)){return}if(e.pointerType==='touch'||(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents))return;addAt(e.clientX,e.clientY)},true);
   map.on('dragstart',stop)})();
 
 /* ===== 400m 묶음 =====
