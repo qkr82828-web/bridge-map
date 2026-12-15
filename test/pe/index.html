@@ -716,25 +716,25 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
 /* ===== 교량 정보 수정 (✎ 편집 중 ✎) =====
    교량명·이정(km)·연장(m)·신축이음·상부형식을 고쳐 노선 저장(팀 전체). 핀 위치·폴더 번호·순서는 그대로.
    폴더 이름(fn)에 옛 교량명/이정이 들어 있으면 같이 바꿈 */
-document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('.pedit');if(!b)return;e.preventDefault();e.stopPropagation();if(!EDIT){note('✎ 편집 중에만 고칠 수 있습니다',1);return}pinEdit(dir,b.dataset.no,b.dataset.nm)},true);
-function pinEdit(d,no,nm){
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('.pedit');if(!b)return;e.preventDefault();e.stopPropagation();if(!EDIT){note('✎ 편집 중에만 고칠 수 있습니다',1);return}infoEdit(dir,b.dataset.no,b.dataset.nm)},true);
+function infoEdit(d,no,nm){
   if(!d||!RT[d]||!RT[d].user){note('이 노선은 고칠 수 없습니다',1);return}
   const R0=routeOf(d),b0=R0?R0.bridges.find(b=>sameB(b,no,nm)):null;
   if(!b0){note('⚠ 노선에서 이 교량을 찾지 못했습니다',1);return}
   try{map.closePopup()}catch(e){}
-  const F=[['peNm','name','교량명','type="text" maxlength="60"'],['peKm','km','이정 (km)','type="number" inputmode="decimal" step="0.001" min="0"'],['peLen','len','연장 (m)','type="number" inputmode="decimal" step="0.1" min="1" max="5000"'],['peJt','jt','신축이음','type="text" maxlength="60"'],['peSup','sup','상부형식','type="text" maxlength="60"']];
+  const F=[['ieNm','name','교량명','type="text" maxlength="60"'],['ieKm','km','이정 (km)','type="number" inputmode="decimal" step="0.001" min="0"'],['ieLen','len','연장 (m)','type="number" inputmode="decimal" step="0.1" min="1" max="5000"'],['ieJt','jt','신축이음','type="text" maxlength="60"'],['ieSup','sup','상부형식','type="text" maxlength="60"']];
   const body=F.map(f=>'<label class="pef"><span>'+f[2]+'</span><input id="'+f[0]+'" '+f[3]+' value="'+esc(b0[f[1]]??'')+'"></label>').join('')+
     '<p class="hint" style="margin-top:10px">폴더 '+esc(b0.fn||b0.f||'')+'<br>핀 위치·폴더 번호·조사 순서는 그대로입니다. 저장하면 팀 전체에 적용됩니다.</p>'+
-    '<div class="peft"><button id="peNo">취소</button><button class="pri" id="peOk">저장</button></div>';
+    '<div class="peft"><button id="ieNo">취소</button><button class="pri" id="ieOk">저장</button></div>';
   const w=dlg('✎ 교량 정보 수정',body,'');
   F.forEach(f=>{const el=$(f[0]);el.addEventListener('input',()=>el.parentNode.classList.toggle('chg',String(el.value).trim()!==String(b0[f[1]]??'')))});
-  $('peNo').onclick=()=>w.remove();
-  $('peOk').onclick=async()=>{
-    const name=clnS($('peNm').value).replace(/\s+/g,' ').trim(),kmS=String($('peKm').value).trim(),lnS=String($('peLen').value).trim(),km=parseFloat(kmS),len=parseFloat(lnS);
-    if(!name){alert('교량명을 넣어 주세요');$('peNm').focus();return}
-    if(!isFinite(km)||km<0||km>2000){alert('이정(km)을 넣어 주세요');$('peKm').focus();return}
-    if(!isFinite(len)||len<1||len>5000){alert('연장(m)을 넣어 주세요 (1~5000)');$('peLen').focus();return}
-    const nv={name,km:Math.round(km*1000)/1000,len:Math.round(len*10)/10,jt:clnS($('peJt').value).trim(),sup:clnS($('peSup').value).trim()};
+  $('ieNo').onclick=()=>w.remove();
+  $('ieOk').onclick=async()=>{
+    const name=clnS($('ieNm').value).replace(/\s+/g,' ').trim(),kmS=String($('ieKm').value).trim(),lnS=String($('ieLen').value).trim(),km=parseFloat(kmS),len=parseFloat(lnS);
+    if(!name){alert('교량명을 넣어 주세요');$('ieNm').focus();return}
+    if(!isFinite(km)||km<0||km>2000){alert('이정(km)을 넣어 주세요');$('ieKm').focus();return}
+    if(!isFinite(len)||len<1||len>5000){alert('연장(m)을 넣어 주세요 (1~5000)');$('ieLen').focus();return}
+    const nv={name,km:Math.round(km*1000)/1000,len:Math.round(len*10)/10,jt:clnS($('ieJt').value).trim(),sup:clnS($('ieSup').value).trim()};
     const same=(a,b)=>typeof b==='number'?(+a===b):String(a??'').trim()===b;
     const ch=Object.keys(nv).filter(k=>!same(b0[k],nv[k]));
     if(!ch.length){w.remove();note('바뀐 내용이 없습니다');return}
@@ -749,7 +749,7 @@ function pinEdit(d,no,nm){
       if(fn&&ch.includes('km')&&!R.bridges.some(x=>x!==b&&String(x.f)===String(b.f))){const m=fn.match(/^(\d+-)([\d.]+)(k-.*)$/);if(m&&Math.abs(+m[2]-(+old.km))<0.006)fn=m[1]+nv.km.toFixed(2)+m[3]}
       if(fn!==String(b.fn||''))b.fn=fn},'「'+nv.name+'」 수정을');
     try{ovCheckAll()}catch(e){}if(EDIT)redrawKeep()};
-  setTimeout(()=>{try{$('peNm').focus()}catch(e){}},50)}
+  setTimeout(()=>{try{$('ieNm').focus()}catch(e){}},50)}
 // 꾹 누른 곳의 이정 추정: 노선 위 가까운 교량 두 개의 이정으로 비례 계산
 function kmGuess(d,s){const P=bs(d).filter(x=>isFinite(+x.r.km)).map(x=>({s:x.s0,k:+x.r.km})).sort((a,b)=>Math.abs(a.s-s)-Math.abs(b.s-s));
   if(!P.length)return '';if(P.length===1)return P[0].k.toFixed(2);
@@ -997,7 +997,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-14pe';
+const PAGE_VER='2026-12-15fx';
 fetch('../../version.txt?nochk='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
