@@ -447,11 +447,11 @@ function draw(){
     const fk=grp?(grp.key||grp.id):null,fo=grp&&foldHas(dir,fk);   // 묶음 접기(이 기기 화면만)
     if(grp&&!seen[grp.id]){seen[grp.id]=1;h+='<div class="grp'+(fo?' folded':'')+'" data-g="'+grp.id+'"><span class="gb">'+grp.id+'</span><span><b>묶음 '+grp.id+' · 교량 '+grp.m.length+'개</b>'+ksB(dir,grp.key)+'<small>'+esc(grpNames(grp))+' · 진행순 '+grp.m.map(x=>NUM(x.r)).join('→')+'</small></span><span class="km">약 '+fmtD(grp.s1-grp.s0)+'<button class="gx" data-fold="'+esc(fk)+'" title="묶음 안 교량 목록 열기/닫기">'+(fo?'펼치기 ▾':'접기 ▴')+'</button></span></div>'}
     // 핀 = 교량 시작점(진행방향), 교량 구간(시작~끝)은 색 띠로 표시. 점선 핀 = 시작점이 추정(OSM 교량 구간 없음)
-    const est=r.st?r.ss===0:r.acc==='이정 보간(추정)',sz=r.sv?26:16,sp=spanOf(dir,r);
+    const est=r.st?r.ss===0&&!r.fx:r.acc==='이정 보간(추정)',sz=r.sv?26:16,sp=spanOf(dir,r);
     if(r.st)L.polyline(subLine(dir,sp.s0,sp.s1),{color:r.sv?col(r.jt):'#9aa0a6',weight:r.sv?7:4,opacity:r.sv?.9:.7,dashArray:est?'6 5':null,interactive:false}).addTo(layer);
     const ic=L.divIcon({className:'',html:'<div class="pin'+(est?' est':'')+(r.sv?' sv':'')+(r.add?' add':'')+'" style="width:'+sz+'px;height:'+sz+'px;line-height:'+(sz-4)+'px;font-size:'+(r.sv?(String(NUM(r)).length>3?8:String(NUM(r)).length>2?9.5:11):9)+'px;background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'')+'</div>',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
     const m=L.marker(r.st?ptAt(dir,sp.s0):[r.lat,r.lng],{icon:ic,zIndexOffset:r.sv?200:0}).addTo(layer);
-    m.bindPopup('<b>'+(r.sv?NUM(r)+'. ':'')+esc(r.name)+'</b><table class="pop">'+(RT[dir].gen?[['이정(A1)',r.km+' km'],['신축이음',r.jt],['연장',r.len+' m'],['상부형식',r.sup],['구간',r.fr+' ~ '+r.to],['폴더',r.fn],['위치 근거',r.acc]]:[['이정',(r.pk??r.km)+' km'],['신축이음',r.jt],['교량구분',r.type],['연장',r.len+' m'],['상부형식',r.sup],['상태등급',r.grade],['1102 조사지점',r.sv?r.pts:'1102에 없음'],['위치 근거',r.acc]]).concat([['핀 위치',r.st?(r.ai?'교량 시작점 (AI 수정)':r.add?'교량 시작점 (직접 추가)':r.ss?'교량 시작점 (OSM 교량 구간 기준)':(RT[dir].gen?'교량 시작점 (이정 A1로 계산)':'교량 시작점 (추정: 위치점 ±연장/2)')):'교량 위치점']]).concat(RT[dir].user&&r.st?[['위치 고치기','핀을 꾹 누르기(PC: 오른쪽 클릭)']]:[]).map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table>'+(grp?'<div style="margin-top:4px;font-size:12px;color:#b26a00"><b>묶음 '+grp.id+'</b> · 교량 '+grp.m.length+'개 함께 측정</div>':'')+(EDIT&&RT[dir].user?'<button class="pedit pp" data-no="'+r.no+'" data-nm="'+esc(r.name)+'">✎ 정보 수정</button><button class="pdel pp" data-no="'+r.no+'" data-nm="'+esc(r.name)+'">🗑 이 핀 삭제</button>':''));
+    m.bindPopup('<b>'+(r.sv?NUM(r)+'. ':'')+esc(r.name)+'</b><table class="pop">'+(RT[dir].gen?[['이정(A1)',r.km+' km'],['신축이음',r.jt],['연장',r.len+' m'],['상부형식',r.sup],['구간',r.fr+' ~ '+r.to],['폴더',r.fn],['위치 근거',r.acc]]:[['이정',(r.pk??r.km)+' km'],['신축이음',r.jt],['교량구분',r.type],['연장',r.len+' m'],['상부형식',r.sup],['상태등급',r.grade],['1102 조사지점',r.sv?r.pts:'1102에 없음'],['위치 근거',r.acc]]).concat([['핀 위치',r.st?(r.fx?'교량 시작점 (고정: 맞는 위치로 확인됨)':r.ai?'교량 시작점 (AI 수정)':r.add?'교량 시작점 (직접 추가)':r.ss?'교량 시작점 (OSM 교량 구간 기준)':(RT[dir].gen?'교량 시작점 (이정 A1로 계산)':'교량 시작점 (추정: 위치점 ±연장/2)')):'교량 위치점']]).concat(RT[dir].user&&r.st?[['위치 고치기','핀을 꾹 누르기(PC: 오른쪽 클릭)']]:[]).map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table>'+(grp?'<div style="margin-top:4px;font-size:12px;color:#b26a00"><b>묶음 '+grp.id+'</b> · 교량 '+grp.m.length+'개 함께 측정</div>':'')+(EDIT&&RT[dir].user?'<button class="pedit pp" data-no="'+r.no+'" data-nm="'+esc(r.name)+'">✎ 정보 수정</button><button class="pdel pp" data-no="'+r.no+'" data-nm="'+esc(r.name)+'">🗑 이 핀 삭제</button>':''));
     m.on('click',()=>{if(r.sv&&!PE&&Date.now()>=noPin)showBridge(r)});
     marks[r.no]=m;pinHold(m,r);if(q)hitPts.push(m.getLatLng());
     h+='<div class="it'+(r.sv?'':' off')+(grp?' ing':'')+(fo?' hid':'')+'"'+(grp?' data-in="'+esc(fk)+'"':'')+' data-n="'+r.no+'"><span class="n" style="background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'–')+'</span><span><b>'+esc(r.name)+'</b>'+(!grp&&RT[dir].gen&&r.f!=null?ksB(dir,'F'+r.f):'')+'<small>'+(grp?'<em class="gm">묶음 '+grp.id+'</em> ':'')+esc(r.jt)+' · '+r.len+'m'+(est?' · 추정위치':'')+(r.ai?' · <b style="color:#6a1b9a">AI 수정</b>':'')+'</small></span><span class="km">'+(r.pk??r.km)+' km'+'</span></div>';
@@ -997,7 +997,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-16ai';
+const PAGE_VER='2026-12-18fx';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
@@ -1188,11 +1188,11 @@ function cleanRoute(R){
     line:R.line.map(pt).filter(Boolean),
     ics:R.ics.map(c=>({n:clnS(c.n),km:num(c.km),lat:num(c.lat),lng:num(c.lng)})),
     bridges:R.bridges.map(b=>({no:num(b.no),km:num(b.km),name:clnS(b.name),jt:clnS(b.jt),len:num(b.len),sup:clnS(b.sup),ic:clnS(b.ic),jc:clnS(b.jc),
-      st:pt(b.st)||[0,0],en:pt(b.en),ss:num(b.ss),sn:nv(b.sn),f:nv(b.f),fn:nv(b.fn),gapx:b.gapx==null?b.gapx:num(b.gapx)}))};
+      st:pt(b.st)||[0,0],en:pt(b.en),ss:num(b.ss),fx:b.fx?1:0,sn:nv(b.sn),f:nv(b.f),fn:nv(b.fn),gapx:b.gapx==null?b.gapx:num(b.gapx)}))};
 }
 function addRoute(R){ const _ks=R&&R.ks&&typeof R.ks==='object'?R.ks:{}; R=cleanRoute(R);if(!R)return; const id=R.id;(window.KS=window.KS||{})[id]=_ks;[grps,bss,cums].forEach(o=>{delete o[id]});ORD[id]=R.ord&&R.ord.order.length?R.ord:null;
   D[id]=R.bridges.map(b=>({no:b.no,km:b.km,name:b.name,div:R.dn,sec:'',jt:b.jt,type:'본선교량',len:b.len,sup:b.sup,grade:'',fr:b.ic,to:b.jc,lat:b.st[0],lng:b.st[1],
-    acc:b.ss===5?'AI 수정':b.ss===4?'직접 추가':b.ss===3?'직접 수정':b.ss===2?'OSM 교량명 일치':b.ss===1?'OSM 교량 구간(이정 근접)':'이정(A1) 계산',sv:true,pk:b.km,pts:'',sn:b.sn,f:b.f,fn:b.fn,gapx:b.gapx,st:b.st,en:b.en,ss:b.ss>0?1:0,add:b.ss===4?1:0,ai:b.ss===5?1:0}));
+    acc:b.ss===5?'AI 수정':b.ss===4?'직접 추가':b.ss===3?'직접 수정':b.ss===2?'OSM 교량명 일치':b.ss===1?'OSM 교량 구간(이정 근접)':'이정(A1) 계산',sv:true,pk:b.km,pts:'',sn:b.sn,f:b.f,fn:b.fn,gapx:b.gapx,st:b.st,en:b.en,ss:b.ss>0?1:0,add:b.ss===4?1:0,ai:b.ss===5?1:0,fx:b.fx?1:0}));
   lines[id]=R.line;ICS[id]=R.ics.map(c=>({...c,k:/JCT/.test(c.n)?'JCT':'IC',d:''}));
   RT[id]={route:R.route,dn:R.dn,gen:1,user:1,foot:'교량·폴더: '+(R.src||'첨부 파일')+' · 노선·IC: OpenStreetMap · 위치: OSM 교량 구간+이정(A1) · 배경지도 © NAVER Corp.'};
   const sel=$('dirSel');let og=[...sel.querySelectorAll('optgroup')].find(o=>o.label===R.route);if(!og){og=document.createElement('optgroup');og.label=R.route;sel.appendChild(og)}
