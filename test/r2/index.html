@@ -4,7 +4,7 @@
 <script>/* 수도권제2순환선 합치기 테스트: 서버 저장 차단 + 본 지도와 기억값 분리 */
 (function(){const px='r2t:',S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;
 S.getItem=function(k){return g.call(this,px+k)};S.setItem=function(k,v){return s.call(this,px+k,v)};S.removeItem=function(k){return r.call(this,px+k)};
-try{if(!localStorage.getItem('dir'))localStorage.setItem('dir','u_수도권제2순환고속도로_양주IC진출')}catch(e){}
+try{if(!localStorage.getItem('dir'))localStorage.setItem('dir','u_수도권제2순환고속도로_양주IC')}catch(e){}
 const F=window.fetch.bind(window),J=o=>Promise.resolve(new Response(JSON.stringify(o),{status:200,headers:{'Content-Type':'application/json'}}));
 window.fetch=function(u,o){const t=typeof u==='string'?u:(u&&u.url)||String(u);
  if(t.includes('script.google.com')){if(o&&o.method&&o.method.toUpperCase()!=='GET')return J({ok:false,error:'테스트 페이지라 서버에 저장되지 않습니다.'});if(t.includes('v=1'))return J({});return F('data.json?t='+Date.now(),{cache:'no-store'})}
