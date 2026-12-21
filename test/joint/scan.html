@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>이음 찾기</title><script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=v1wik3wa1h"></script>
+<style>body{margin:0;font:13px sans-serif}#g{display:grid;grid-template-columns:repeat(4,740px);gap:4px}.m{width:740px;height:740px}#s{position:sticky;top:0;background:#fff;z-index:9;padding:4px}</style></head><body><div id="s">대기</div><div id="g"></div>
+<script>
+const N=naver.maps,H='http://127.0.0.1:8765/',Z=19,SZ=256*2**Z,RAD=Math.PI/180,LC=[-20,-16,-12,-8,-4,0,4,8,12,16,20],HT=80,DT=.25,NT=641,LS=.5,NL=97;
+const PX=(a,o)=>[(o+180)/360*SZ,(1-Math.asinh(Math.tan(a*RAD))/Math.PI)/2*SZ];
+const st={done:0,total:0,miss:0,err:'',run:0};window.st=st;const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;const cx=cv.getContext('2d',{willReadFrequently:true});
+function tiles(el){return [...el.querySelectorAll('img')].map(i=>{const m=/\/satellite\/\d+\/(\d+)\/(\d+)\/(\d+)\./.exec(i.src);return m&&+m[1]===Z&&i.complete&&i.naturalWidth?[+m[2],+m[3],i]:null}).filter(Boolean)}
+function need(o){const c=PX(o.c[0],o.c[1]),r=[];for(let x=Math.floor((c[0]-350)/256);x<=Math.floor((c[0]+350)/256);x++)for(let y=Math.floor((c[1]-350)/256);y<=Math.floor((c[1]+350)/256);y++)r.push(x+'/'+y);return r}
+function analyse(o,el){const c=PX(o.c[0],o.c[1]),x0=(Math.floor(c[0]/256)-2)*256+(c[0]%256>128?256:0)|0,y0=(Math.floor(c[1]/256)-2)*256+(c[1]%256>128?256:0)|0;
+ cx.clearRect(0,0,1024,1024);for(const[x,y,i]of tiles(el))cx.drawImage(i,x*256-x0,y*256-y0,256,256);const D=cx.getImageData(0,0,1024,1024).data;
+ const G=new Float32Array(NT*NL).fill(NaN),P=o.p.map(q=>PX(q[0],q[1])),sc=o.h; // sc = 이 위도에서 px/m
+ let bad=0;for(let i=0;i<NT;i++){const t=(-HT+i*DT+HT)/o.dp,j=Math.min(P.length-2,Math.floor(t)),f=t-j,a=P[j],b=P[j+1],X=a[0]+(b[0]-a[0])*f-x0,Y=a[1]+(b[1]-a[1])*f-y0;const A=P[Math.max(0,j-1)],B=P[Math.min(P.length-1,j+2)];let dx=B[0]-A[0],dy=B[1]-A[1];const n=Math.hypot(dx,dy)||1;dx/=n;dy/=n;
+  for(let l=0;l<NL;l++){const q=(-24+l*LS)*sc,u=X-dy*q-.5,v=Y+dx*q-.5,ui=Math.floor(u),vi=Math.floor(v);if(ui<0||vi<0||ui>1022||vi>1022){bad++;continue}const k=(vi*1024+ui)*4;if(!D[k+3]||!D[k+4100+3]){bad++;continue}const fu=u-ui,fv=v-vi,g=z=>D[z]*.3+D[z+1]*.59+D[z+2]*.11;G[i*NL+l]=(g(k)*(1-fu)+g(k+4)*fu)*(1-fv)+(g(k+4096)*(1-fu)+g(k+4100)*fu)*fv}}
+ const L=new Float32Array(NT*NL),E=new Float32Array(NT*NL);
+ for(let l=0;l<NL;l++){const S=new Float64Array(NT+1);let ok=1;for(let i=0;i<NT;i++){const v=G[i*NL+l];S[i+1]=S[i]+(v===v?v:0);if(v!==v)ok=0}const m=(a,b)=>(S[b]-S[a])/(b-a);const al=[],ae=[];
+  for(let i=14;i<NT-14;i++){const a=m(i-1,i+2)-(m(i-9,i-3)+m(i+4,i+10))/2,e=m(i+2,i+13)-m(i-12,i-1);L[i*NL+l]=a;E[i*NL+l]=e;al.push(Math.abs(a));ae.push(Math.abs(e))}
+  al.sort((a,b)=>a-b);ae.sort((a,b)=>a-b);const nl=al[al.length>>1]*1.5+2.5,ne=ae[ae.length>>1]*1.5+5;for(let i=0;i<NT;i++){const k=i*NL+l;L[k]=Math.max(-3,Math.min(3,L[k]/nl));E[k]=Math.max(-3,Math.min(3,E[k]/ne))}}
+ const out=new Uint8Array(LC.length*NT*2);
+ LC.forEach((lc,w)=>{const l0=Math.round((lc+24)/LS);for(let i=0;i<NT;i++){let bl=0,be=0;for(let sk=-10;sk<=10;sk++){let a=0,e=0,n=0;for(let d=-7;d<=7;d++){const ii=Math.round(i+sk*.1*d*LS/DT);if(ii<0||ii>=NT)continue;const k=ii*NL+l0+d;a+=L[k];e+=E[k];n++}if(n>12){a=Math.abs(a/n);e=Math.abs(e/n);if(a>bl)bl=a;if(e>be)be=e}}out[(w*NT+i)*2]=Math.min(255,bl*85);out[(w*NT+i)*2+1]=Math.min(255,be*85)}});
+ return[out,bad/(NT*NL)]}
+async function run(name,from=0,to=1e9){st.run=1;try{const D=(await(await fetch(H+name+'.json')).json()).slice(from,to);st.total=D.length;st.done=0;let next=0;
+ const g=document.getElementById('g');const work=async()=>{const el=document.createElement('div');el.className='m';g.append(el);let m=null;while(next<D.length&&st.run){const o=D[next++],c=new N.LatLng(o.c[0],o.c[1]);if(!m)m=new N.Map(el,{center:c,zoom:Z,mapTypeId:N.MapTypeId.SATELLITE,logoControl:true,mapDataControl:false,scaleControl:false});else m.setCenter(c);
+  const nd=need(o);let ok=0;for(let k=0;k<60;k++){await wait(200);const h=new Set(tiles(el).map(t=>t[0]+'/'+t[1]));if(nd.every(x=>h.has(x))){ok=1;break}}if(!ok)st.miss++;
+  const[a,b]=analyse(o,el);let r=await fetch(H+name+'/'+o.i+'_'+Math.round(b*100),{method:'POST',body:a});if(!r.ok)throw new Error('post '+r.status);st.done++;document.getElementById('s').textContent=name+' '+st.done+'/'+st.total+' 덜뜸 '+st.miss}m&&m.destroy();el.remove()};
+ await Promise.all(Array.from({length:8},work))}catch(e){st.err=String(e)}st.run=0}
+</script></body></html>
