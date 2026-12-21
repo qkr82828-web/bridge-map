@@ -1,6 +1,18 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>대전당진선 신축이음 교량 지도</title>
+<title>테스트 · 수도권제2순환선 합치기</title>
+<script>/* 수도권제2순환선 합치기 테스트: 서버 저장 차단 + 본 지도와 기억값 분리 */
+(function(){const px='r2t:',S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;
+S.getItem=function(k){return g.call(this,px+k)};S.setItem=function(k,v){return s.call(this,px+k,v)};S.removeItem=function(k){return r.call(this,px+k)};
+try{if(!localStorage.getItem('dir'))localStorage.setItem('dir','u_수도권제2순환고속도로_파주')}catch(e){}
+const F=window.fetch.bind(window),J=o=>Promise.resolve(new Response(JSON.stringify(o),{status:200,headers:{'Content-Type':'application/json'}}));
+window.fetch=function(u,o){const t=typeof u==='string'?u:(u&&u.url)||String(u);
+ if(t.includes('script.google.com')){if(o&&o.method&&o.method.toUpperCase()!=='GET')return J({ok:false,error:'테스트 페이지라 서버에 저장되지 않습니다.'});if(t.includes('v=1'))return J({});return F('data.json?t='+Date.now(),{cache:'no-store'})}
+ if(t.startsWith('version.txt'))return Promise.resolve(new Response('',{status:404}));
+ if(!/^(https?:|data:|blob:|\/)/.test(t))return F('/bridge-map/'+t,o);return F(u,o)};
+document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.id='r2bar';b.textContent='테스트 · 수도권제2순환선 합친 모습 (여기서 고쳐도 저장되지 않아요)';b.style.cssText='position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:9999;pointer-events:none;border-radius:6px;background:#b45309;color:#fff;font:600 13px/1.4 sans-serif;padding:6px 10px;text-align:center';document.body.appendChild(b)});
+})();</script>
+
 <script src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=v1wik3wa1h"></script>
 <script>
 /* Leaflet 호환 얇은 껍데기 — 페이지 코드가 쓰는 L.* 기능만 네이버 지도(naver.maps v3)로 구현 */
@@ -221,7 +233,8 @@ table.ic tr.j td{color:#777}.g{display:inline-block;font-size:11px;padding:1px 5
 .gx{display:block;margin:4px 0 0 auto;border:1.5px solid #ff8f00;background:#fff;color:#b26a00;border-radius:12px;padding:2px 9px;font:600 11.5px/1.4 inherit;font-family:inherit;cursor:pointer}
 .it.hid{display:none}
 .grp.folded{border-bottom-style:dashed}
-.edb{margin-left:auto!important;border-color:#888!important}
+.edb{margin-left:0!important;border-color:#888!important}
+.numsw{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:4px!important}.numsw::-webkit-scrollbar{display:none}.numsw button{padding:4px 6px!important;flex:1 1 auto;text-align:center}.numsw>span{flex:none}
 .edb.on{background:#c0392b!important;border-color:#c0392b!important;color:#fff!important}
 .edbar{position:sticky;top:0;z-index:2;background:#fff8e1;border-bottom:1px solid #f3d9b5;padding:8px 12px;font-size:12.5px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .edbar>span{flex:1 1 100%;color:#7a5a20}.edbar>div{margin-left:auto}
@@ -280,6 +293,25 @@ body.editing #ttl,body.editing #q,body.editing #cnt,body.editing .lg,body.editin
 body.measuring #atoast{top:60px}
 .pin{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.pe .pin{outline:3px solid #e91e63;outline-offset:2px;transform:scale(1.25)}
 #pebar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:1100;background:#fff;border:2px solid #e91e63;border-radius:10px;padding:8px 10px;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.35);width:min(94%,430px);line-height:1.4}
+#apbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:1100;background:#fff;border:2px solid #00a86b;border-radius:10px;padding:8px 10px;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.35);width:min(94%,430px);line-height:1.5}
+#apbar input{width:80px;font:inherit;padding:4px;border:1px solid #bbb;border-radius:4px}#apbar .ab,#apbar .ab2{margin:6px 6px 0 0}
+.pin.add{background:#00a86b!important;color:#fff;font-weight:900}
+.edl{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.pdel{border:1px solid #e0a0a0;background:#fff5f5;color:#b42318;border-radius:6px;padding:3px 7px;font-size:11.5px;cursor:pointer}
+.pdel.pp{display:block;margin-top:6px;font-size:13px;padding:5px 10px}
+.pedit{border:1px solid #9fb6cc;background:#eef4fb;color:#1f4e79;border-radius:6px;padding:1px 6px;font-size:13px;line-height:1.3;cursor:pointer;margin-left:6px;vertical-align:1px}
+.pedit.pp{display:block;margin:6px 0 0;font-size:13px;padding:5px 10px}.edl .pedit{margin-left:0;font-size:11.5px;padding:3px 7px}
+#dlg .pef{display:grid;grid-template-columns:84px 1fr;align-items:center;gap:8px;margin:8px 0}#dlg .pef span{color:#444;font-size:13px}
+#dlg .pef input{font:inherit;font-size:15px;padding:7px 8px;border:1px solid #bbb;border-radius:6px;width:100%;box-sizing:border-box}
+#dlg .pef.chg input{border-color:#1f4e79;background:#f3f8fe}#dlg .peft{display:flex;gap:8px;justify-content:flex-end}
+.pin.ghost{background:#fff!important;color:#c0392b;border:2px dashed #c0392b!important;font-weight:900;opacity:.85}
+#dlg{position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+#dlg .bx{background:#fff;border-radius:12px;width:min(94vw,520px);max-height:86vh;display:flex;flex-direction:column;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13.5px}
+#dlg .hd{padding:10px 14px;border-bottom:1px solid #e3e7ec;display:flex;align-items:center;gap:8px}#dlg .hd b{flex:1;font-size:15px}
+#dlg .bd{overflow:auto;padding:6px 12px 12px}#dlg .ft{padding:8px 12px;border-top:1px solid #e3e7ec;color:#666;font-size:12px}
+#dlg .dr{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;padding:8px 4px;border-bottom:1px solid #f0f2f5}
+#dlg .dr small{display:block;color:#666;font-size:12px}#dlg .dr .bt{display:flex;gap:4px}#dlg .dr.ex{opacity:.55}
+#dlg button{font:inherit;padding:6px 10px;border-radius:7px;border:1px solid #c9d2dc;background:#fff;cursor:pointer}
+#dlg button.pri{background:#1f4e79;color:#fff;border-color:#1f4e79}#dlg .opt{display:block;width:100%;text-align:left;margin:8px 0;padding:10px 12px}
 #pebar input{width:62px;font:inherit;padding:3px;border:1px solid #bbb;border-radius:4px}#pebar .ab,#pebar .ab2{margin:6px 6px 0 0}
 #atoast{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1100;background:#c0392b;color:#fff;font:700 15px/1.3 sans-serif;padding:9px 16px;border-radius:20px;box-shadow:0 2px 10px rgba(0,0,0,.35);display:none;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
 /* 노선·방향 선택 드롭다운 */
@@ -337,7 +369,7 @@ body.measuring #atoast{top:60px}
 <select id="dirSel" class="dsel" aria-label="노선·방향 선택"><optgroup label="대전당진선"><option value="대전">대전당진선 · 대전방향</option><option value="당진">대전당진선 · 당진방향</option></optgroup><optgroup label="평택제천선"><option value="제천">평택제천선 · 제천방향</option></optgroup></select>
 <div class="seg sm" id="tabs"><button data-t="list" class="on">교량 목록</button><button data-t="add">노선 추가</button></div>
 <div id="lhd"><input id="q" type="search" autocomplete="off" placeholder="🔍 교량 검색 (교량명·신축이음형식, 다른 노선도 찾음)">
-<div id="numsw" class="numsw"><span>번호</span><button data-m="b">교량순</button><button data-m="f">조사순</button><button id="edBtn" class="edb" title="조사 순서 바꾸기">✎ 순서 편집</button><button id="rgBtn" class="edb" title="지금 핀 위치대로 교량을 다시 묶고(400m) 노선 순서로 번호를 다시 매김">↻ 순서 재설정</button></div>
+<div id="numsw" class="numsw"><span>번호</span><button data-m="b">교량순</button><button data-m="f">조사순</button><button id="edBtn" class="edb" title="조사 순서 바꾸기 · 핀 추가·삭제">✎ 편집</button><button id="csvBtn" class="edb" title="교량 목록·KRISS 측정 결과를 CSV(엑셀) 파일로 받기">⬇ CSV</button><button id="rgBtn" class="edb" title="지금 핀 위치대로 교량을 다시 묶고(400m) 노선 순서로 번호를 다시 매김">↻ 재설정</button></div>
 <div id="cnt"></div>
 <div class="lg"><span>점선=추정위치</span></div>
 <div id="lhint" style="font-size:12px;color:#555;margin-top:4px">교량을 누르면 위치와 정보가 표시됩니다.</div></div></div>
@@ -396,12 +428,13 @@ function icLayer(){if(RT[dir].gen){ICS[dir].forEach(c=>{const ic=L.divIcon({clas
 function noRouteMsg(){if(ROUTES_LOADING)return '<div class="box addb"><h3>노선을 불러오는 중…</h3><p class="hint">저장된 노선을 받고 있습니다. 처음 열 때는 10초 정도 걸릴 수 있습니다.</p></div>';return '<div class="box addb"><h3>등록된 노선이 없습니다</h3><p class="hint">조사 순서 파일(CSV·엑셀)을 첨부해 노선을 만드세요.</p><button class="ab" onclick="document.querySelector(\'#tabs [data-t=add]\').click()">노선 추가하러 가기</button></div>'}
 function draw(){
   if(PE)pinEnd();   // 다시 그리면 핀 고치기는 취소
+  if(typeof AP!=='undefined'&&AP)addEnd();
   layer.clearLayers();rl.clearLayers();marks={};$('det').style.display='none';
   if(tab==='list')$('lhd').style.display=dir?'':'none';
   if(!dir){$('cnt').textContent='';if(tab==='list')$('body').innerHTML=noRouteMsg();map.setView([36.4,127.6],7);return}
   if(EDIT&&EDIT_DIR!==dir)finishEdit();   // 다른 노선으로 바꾸면 편집 끝(바꾼 순서는 저장)
   document.body.classList.toggle('editing',EDIT&&tab==='list');
-  {const ns=$('numsw');ns.style.display=RT[dir].gen?'':'none';ns.querySelectorAll('button[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===numMode));$('edBtn').classList.toggle('on',EDIT);$('edBtn').textContent=EDIT?'편집 끝내기':'✎ 순서 편집'}
+  {const ns=$('numsw');ns.style.display=RT[dir].gen?'':'none';ns.querySelectorAll('button[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===numMode));$('edBtn').classList.toggle('on',EDIT);$('edBtn').textContent=EDIT?'편집 끝내기':'✎ 편집'}
   groups(dir);   // 조사순 번호(fl) 준비
   const q=$('q').value.trim(),showAll=false,nq=q.replace(/\s/g,'').toLowerCase(),hitPts=[];
   const qhit=(r,all)=>((r.name||'')+(all?(r.jt||'')+(r.sup||''):'')).replace(/\s/g,'').toLowerCase().includes(nq);
@@ -416,7 +449,7 @@ function draw(){
   // 목록 순서: 앞구간(노선 시작 분기점 ~ 1102 첫 IC)을 맨 위에 — 실제로 가장 먼저 지나는 구간. 1102 번호(sn)는 그대로
   const isF=r=>r.sec.startsWith('앞구간');
   const gen=!!RT[dir].gen;
-  if(gen&&EDIT){editUI();}
+  if(gen&&EDIT){editUI();delGhosts(dir);}
   (gen?units(dir).flatMap(g=>g.m.map(x=>x.r)):[...D[dir].filter(isF),...D[dir].filter(r=>!isF(r))]).forEach(r=>{
     const hit=(!q||qhit(r,1))&&(showAll||r.sv);
     if(isF(r)&&!pf){h+='<div class="gap">'+esc(r.sec)+' — 가장 먼저 지나는 구간 (1102 번호는 맨 끝)</div>';pf=true}
@@ -426,20 +459,20 @@ function draw(){
     const fk=grp?(grp.key||grp.id):null,fo=grp&&foldHas(dir,fk);   // 묶음 접기(이 기기 화면만)
     if(grp&&!seen[grp.id]){seen[grp.id]=1;h+='<div class="grp'+(fo?' folded':'')+'" data-g="'+grp.id+'"><span class="gb">'+grp.id+'</span><span><b>묶음 '+grp.id+' · 교량 '+grp.m.length+'개</b>'+ksB(dir,grp.key)+'<small>'+esc(grpNames(grp))+' · 진행순 '+grp.m.map(x=>NUM(x.r)).join('→')+'</small></span><span class="km">약 '+fmtD(grp.s1-grp.s0)+'<button class="gx" data-fold="'+esc(fk)+'" title="묶음 안 교량 목록 열기/닫기">'+(fo?'펼치기 ▾':'접기 ▴')+'</button></span></div>'}
     // 핀 = 교량 시작점(진행방향), 교량 구간(시작~끝)은 색 띠로 표시. 점선 핀 = 시작점이 추정(OSM 교량 구간 없음)
-    const est=r.st?r.ss===0:r.acc==='이정 보간(추정)',sz=r.sv?26:16,sp=spanOf(dir,r);
+    const est=r.st?r.ss===0&&!r.fx:r.acc==='이정 보간(추정)',sz=r.sv?26:16,sp=spanOf(dir,r);
     if(r.st)L.polyline(subLine(dir,sp.s0,sp.s1),{color:r.sv?col(r.jt):'#9aa0a6',weight:r.sv?7:4,opacity:r.sv?.9:.7,dashArray:est?'6 5':null,interactive:false}).addTo(layer);
-    const ic=L.divIcon({className:'',html:'<div class="pin'+(est?' est':'')+(r.sv?' sv':'')+'" style="width:'+sz+'px;height:'+sz+'px;line-height:'+(sz-4)+'px;font-size:'+(r.sv?(String(NUM(r)).length>3?8:String(NUM(r)).length>2?9.5:11):9)+'px;background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'')+'</div>',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+    const ic=L.divIcon({className:'',html:'<div class="pin'+(est?' est':'')+(r.sv?' sv':'')+(r.add?' add':'')+'" style="width:'+sz+'px;height:'+sz+'px;line-height:'+(sz-4)+'px;font-size:'+(r.sv?(String(NUM(r)).length>3?8:String(NUM(r)).length>2?9.5:11):9)+'px;background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'')+'</div>',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
     const m=L.marker(r.st?ptAt(dir,sp.s0):[r.lat,r.lng],{icon:ic,zIndexOffset:r.sv?200:0}).addTo(layer);
-    m.bindPopup('<b>'+(r.sv?NUM(r)+'. ':'')+esc(r.name)+'</b><table class="pop">'+(RT[dir].gen?[['이정(A1)',r.km+' km'],['신축이음',r.jt],['연장',r.len+' m'],['상부형식',r.sup],['구간',r.fr+' ~ '+r.to],['폴더',r.fn],['위치 근거',r.acc]]:[['이정',(r.pk??r.km)+' km'],['신축이음',r.jt],['교량구분',r.type],['연장',r.len+' m'],['상부형식',r.sup],['상태등급',r.grade],['1102 조사지점',r.sv?r.pts:'1102에 없음'],['위치 근거',r.acc]]).concat([['핀 위치',r.st?(r.ss?'교량 시작점 (OSM 교량 구간 기준)':(RT[dir].gen?'교량 시작점 (이정 A1로 계산)':'교량 시작점 (추정: 위치점 ±연장/2)')):'교량 위치점']]).concat(RT[dir].user&&r.st?[['위치 고치기','핀을 꾹 누르기(PC: 오른쪽 클릭)']]:[]).map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table>'+(grp?'<div style="margin-top:4px;font-size:12px;color:#b26a00"><b>묶음 '+grp.id+'</b> · 교량 '+grp.m.length+'개 함께 측정</div>':''));
+    m.bindPopup('<b>'+(r.sv?NUM(r)+'. ':'')+esc(r.name)+'</b><table class="pop">'+(RT[dir].gen?[['이정(A1)',r.km+' km'],['신축이음',r.jt],['연장',r.len+' m'],['상부형식',r.sup],['구간',r.fr+' ~ '+r.to],['폴더',r.fn],['위치 근거',r.acc]]:[['이정',(r.pk??r.km)+' km'],['신축이음',r.jt],['교량구분',r.type],['연장',r.len+' m'],['상부형식',r.sup],['상태등급',r.grade],['1102 조사지점',r.sv?r.pts:'1102에 없음'],['위치 근거',r.acc]]).concat([['핀 위치',r.st?(r.fx?'교량 시작점 (고정: 맞는 위치로 확인됨)':r.ai?'교량 시작점 (AI 수정)':r.add?'교량 시작점 (직접 추가)':r.ss?'교량 시작점 (OSM 교량 구간 기준)':(RT[dir].gen?'교량 시작점 (이정 A1로 계산)':'교량 시작점 (추정: 위치점 ±연장/2)')):'교량 위치점']]).concat(RT[dir].user&&r.st?[['위치 고치기','핀을 꾹 누르기(PC: 오른쪽 클릭)']]:[]).map(x=>'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</table>'+(grp?'<div style="margin-top:4px;font-size:12px;color:#b26a00"><b>묶음 '+grp.id+'</b> · 교량 '+grp.m.length+'개 함께 측정</div>':'')+(EDIT&&RT[dir].user?'<button class="pedit pp" data-no="'+r.no+'" data-nm="'+esc(r.name)+'">✎ 정보 수정</button><button class="pdel pp" data-no="'+r.no+'" data-nm="'+esc(r.name)+'">🗑 이 핀 삭제</button>':''));
     m.on('click',()=>{if(r.sv&&!PE&&Date.now()>=noPin)showBridge(r)});
     marks[r.no]=m;pinHold(m,r);if(q)hitPts.push(m.getLatLng());
-    h+='<div class="it'+(r.sv?'':' off')+(grp?' ing':'')+(fo?' hid':'')+'"'+(grp?' data-in="'+esc(fk)+'"':'')+' data-n="'+r.no+'"><span class="n" style="background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'–')+'</span><span><b>'+esc(r.name)+'</b>'+(!grp&&RT[dir].gen&&r.f!=null?ksB(dir,'F'+r.f):'')+'<small>'+(grp?'<em class="gm">묶음 '+grp.id+'</em> ':'')+esc(r.jt)+' · '+r.len+'m'+(est?' · 추정위치':'')+'</small></span><span class="km">'+(r.pk??r.km)+' km'+'</span></div>';
+    h+='<div class="it'+(r.sv?'':' off')+(grp?' ing':'')+(fo?' hid':'')+'"'+(grp?' data-in="'+esc(fk)+'"':'')+' data-n="'+r.no+'"><span class="n" style="background:'+(r.sv?col(r.jt):'#9aa0a6')+'">'+(r.sv?NUM(r):'–')+'</span><span><b>'+esc(r.name)+'</b>'+(!grp&&RT[dir].gen&&r.f!=null?ksB(dir,'F'+r.f):'')+'<small>'+(grp?'<em class="gm">묶음 '+grp.id+'</em> ':'')+esc(r.jt)+' · '+r.len+'m'+(est?' · 추정위치':'')+(r.ai?' · <b style="color:#6a1b9a">AI 수정</b>':'')+'</small></span><span class="km">'+(r.pk??r.km)+' km'+'</span></div>';
   });
   const G=groups(dir),gm=G.filter(g=>g.id);
   $('cnt').textContent=RT[dir].gen?RT[dir].route+' '+RT[dir].dn+' 조사 교량 '+nsv+'개 · 폴더 '+G.length+'개(2개 이상 묶음 '+gm.length+'개)':dir+'방향 1102 공통 교량 '+nsv+'개'+(nx?' (+ 1102에 없는 '+nx+'개)':'')+' · 400m 묶음 '+gm.length+'개 → 측정 지점 '+G.length+'곳';
   // 검색어가 있으면 다른 노선에서도 교량명으로 찾기 (누르면 그 노선으로 이동)
   let xh='';
-  if(q){const xs=[];Object.keys(RT).forEach(id=>{if(id===dir||!D[id])return;D[id].forEach(r=>{if((showAll||r.sv)&&qhit(r,0))xs.push([id,r])})});
+  if(q){const xs=[];Object.keys(RT).forEach(id=>{if(id===dir||!vis(id))return;D[id].forEach(r=>{if((showAll||r.sv)&&qhit(r,0))xs.push([id,r])})});
     if(xs.length)xh='<div class="gap">다른 노선에서 찾은 교량 '+xs.length+'개'+(xs.length>60?' (앞 60개만 표시)':'')+'</div>'+xs.slice(0,60).map(([id,r])=>'<div class="it xr" data-go="'+esc(id)+'" data-n="'+r.no+'"><span class="n" style="background:'+col(r.jt)+'">→</span><span><b>'+esc(r.name)+'</b><small>'+esc((RT[id].route||'')+' '+(RT[id].dn||id+'방향'))+' · '+esc(r.jt)+' · '+r.len+'m</small></span><span class="km">'+(r.pk??r.km)+' km</span></div>').join('')}
   if(tab==='list'&&!(gen&&EDIT))$('body').innerHTML=(h||xh?h+xh:'<div class="gap">검색 결과 없음</div>');
   if(q&&hitPts.length)map.fitBounds(L.latLngBounds(hitPts),{padding:[40,40],maxZoom:15});
@@ -488,7 +521,7 @@ async function saveOrd(d){const o=ORD[d]||null;
   note('순서를 저장하는 중…');
   try{try{await gas({op:'order',id:d,ord:o})}
     catch(e){if(!/unknown op/i.test(e.message))throw e;const R=(USER.routes||[]).find(x=>x.id===d);if(!R)throw new Error('저장된 노선을 찾지 못했습니다');const rr={...R,ord:o};if(!o)delete rr.ord;await gas({op:'save',route:rr})}
-    const S=(USER.routes||[]).find(x=>x.id===d);if(S&&typeof CACHED!=='undefined')CACHED[d]=JSON.stringify(S);try{localStorage.setItem('routesCache_r2',JSON.stringify(USER.routes))}catch(e){}
+    const S=(USER.routes||[]).find(x=>x.id===d);if(S&&typeof CACHED!=='undefined')CACHED[d]=JSON.stringify(S);try{localStorage.setItem('routesCache',JSON.stringify(USER.routes))}catch(e){}
     note('순서를 저장했습니다 — 팀 전체에 적용(다른 휴대폰은 새로 열면 보임)')}
   catch(e){note('⚠ 순서 저장 실패: '+e.message+' — 지금 이 화면에만 적용됨',1)}}
 /* ===== 순서 재설정: 지금 핀 위치대로 다시 묶기·풀기 =====
@@ -505,7 +538,7 @@ async function routeSave(d,mut,msg){   // mut(R): 저장용 노선 객체를 고
   note(msg+' 저장하는 중…');
   try{await gas({op:'save',route:R});
     const S=(USER.routes||[]).find(x=>x.id===d);if(S){CACHED[d]=JSON.stringify(S);addRoute(S);if(dir===d)redrawKeep()}
-    try{localStorage.setItem('routesCache_r2',JSON.stringify(USER.routes))}catch(e){}
+    try{localStorage.setItem('routesCache',JSON.stringify(USER.routes))}catch(e){}
     note(msg+' 저장했습니다 — 팀 전체에 적용(다른 휴대폰은 새로 열면 보임)');return true}
   catch(e){note('⚠ 저장 실패: '+e.message+' — 지금 이 화면에만 적용됨',1);return false}}
 function regroupPlan(d){
@@ -540,17 +573,18 @@ $('rgBtn').addEventListener('click',()=>regroup(dir));
 function finishEdit(){if(!EDIT)return;const d=EDIT_DIR,changed=JSON.stringify(ORD[d]||null)!==EDIT_SNAP;EDIT=false;ESEL.clear();edLayout(false);if(changed&&d)saveOrd(d)}
 // 휴대폰: 편집하는 동안 지도를 줄여 목록을 크게, 끝나면 원래 높이로
 let edMH=null;const isPhone=()=>window.matchMedia('(max-width:760px)').matches;
-function edLayout(on){if(!isPhone())return;if(on){edMH=$('map').getBoundingClientRect().height;setMH(window.innerHeight*.22)}else if(edMH){setMH(edMH);edMH=null}}
+function edLayout(on){if(!isPhone())return;if(on){edMH=$('map').getBoundingClientRect().height;setMH(window.innerHeight*.4)}else if(edMH){setMH(edMH);edMH=null}}
 $('edBtn').addEventListener('click',()=>{if(EDIT){finishEdit();redrawKeep();return}
   EDIT=true;EDIT_DIR=dir;EDIT_SNAP=JSON.stringify(ORD[dir]||null);ESEL.clear();if(tab!=='list')$('tabs').querySelector('[data-t="list"]').click();edLayout(true);redrawKeep();$('body').scrollTop=0});
 function editUI(){
   const U=units(dir),lab=g=>g.m.length>1?(numMode==='f'?String(g.ord):NUM(g.m[0].r)+'~'+NUM(g.m[g.m.length-1].r)):String(NUM(g.m[0].r));
-  let h='<div class="edbar"><b>✎ 순서 편집</b><span>① 항목을 눌러 ✔ 선택(여러 개 가능) → ② ✔된 항목을 <b>꾹 눌러</b> 위아래로 끌어 놓기</span><div><button class="ab2" id="edReset">원래 순서로</button>'+(lsGet(rgKey(dir))?'<button class="ab2" id="edRgUndo">재설정 되돌리기</button>':'')+'<button class="ab" id="edDone">완료</button></div></div><div id="elist">';
+  const ud=delList(dir);let h='<div class="edbar"><b>✎ 편집</b><span>순서: ① 항목을 눌러 ✔ 선택 → ② ✔된 항목을 <b>꾹 눌러</b> 위아래로 끌어 놓기<br>핀 추가: <b>지도에서 노선 위를 꾹 누르기</b>(PC: 오른쪽 클릭) → 교량명·이정·연장 입력<br>핀 삭제: 🗑 버튼(또는 핀을 눌러 나온 창의 🗑) · 지운 핀은 🗂 삭제 기록에서 골라 되살리기(지도에 빨간 ✕)<br>정보 수정: 이름 옆 ✎ → 교량명·이정·연장·신축이음·상부형식 고치기</span><div>'+(ud.length?'<button class="ab2" id="edDelUndo">🗂 삭제 기록 ('+ud.length+')</button>':'')+'<button class="ab2" id="edReset">원래 순서로</button>'+(lsGet(rgKey(dir))?'<button class="ab2" id="edRgUndo">재설정 되돌리기</button>':'')+'<button class="ab" id="edDone">완료</button></div></div><div id="elist">';
   U.forEach(g=>{const on=ESEL.has(g.key),grp=g.m.length>1;
-    h+='<div class="eu'+(on?' on':'')+(grp?' eg':'')+'" data-k="'+g.key+'"><span class="ck">'+(on?'✔':'')+'</span><span class="n">'+esc(lab(g))+'</span><span class="et"><b>'+(grp?'묶음 '+g.id+' · 교량 '+g.m.length+'개':esc(g.m[0].r.name))+'</b><small>'+(grp?esc(g.m.map(x=>nmS(x.r.name)).join(' · ')):esc(g.m[0].r.jt)+' · '+g.m[0].r.km+' km')+'</small></span><span class="hd">≡</span></div>'});
+    h+='<div class="eu'+(on?' on':'')+(grp?' eg':'')+'" data-k="'+g.key+'"><span class="ck">'+(on?'✔':'')+'</span><span class="n">'+esc(lab(g))+'</span><span class="et"><b>'+(grp?'묶음 '+g.id+' · 교량 '+g.m.length+'개':esc(g.m[0].r.name)+(RT[dir].user?'<button class="pedit" title="교량명·이정·연장 등 고치기" data-no="'+g.m[0].r.no+'" data-nm="'+esc(g.m[0].r.name)+'">✎</button>':''))+'</b><small>'+(grp?esc(g.m.map(x=>nmS(x.r.name)).join(' · ')):esc(g.m[0].r.jt)+' · '+g.m[0].r.km+' km')+'</small>'+(RT[dir].user?'<span class="edl">'+g.m.map(x=>(grp?'<button class="pedit" data-no="'+x.r.no+'" data-nm="'+esc(x.r.name)+'">✎ '+esc(nmS(x.r.name))+'</button>':'')+'<button class="pdel" data-no="'+x.r.no+'" data-nm="'+esc(x.r.name)+'">🗑 '+esc(grp?nmS(x.r.name):'삭제')+'</button>').join('')+'</span>':'')+'</span><span class="hd">≡</span></div>'});
   $('body').innerHTML=h+'</div>';
   $('edDone').onclick=()=>{finishEdit();redrawKeep()};
   if($('edRgUndo'))$('edRgUndo').onclick=()=>regroupUndo(dir);
+  if($('edDelUndo'))$('edDelUndo').onclick=()=>delUI(dir);
   $('edReset').onclick=()=>{if(!confirm('이 노선의 순서를 처음(조사 순서 파일) 순서로 되돌릴까요?\n(완료를 누르면 팀 전체에 적용됩니다)'))return;ESEL.clear();ordSave(dir,null);redrawKeep()};
   // 꾹 눌러 끌기: ✔된 항목을 0.35초 누르면 끌기 시작 → 빨간 선 위치에 놓음 (끌기 전 움직이면 목록 스크롤)
   const el=$('elist'),sc=$('body');let lp=null,drag=null,ins=null,lastY=0,auto=null;
@@ -575,7 +609,7 @@ $('body').addEventListener('click',e=>{
   const fb=e.target.closest('[data-fold]');if(fb){e.stopPropagation();const k=fb.dataset.fold,on=foldToggle(dir,k);fb.textContent=on?'펼치기 ▾':'접기 ▴';const gh=fb.closest('.grp');if(gh)gh.classList.toggle('folded',on);
     $('body').querySelectorAll('.it').forEach(it=>{if(it.dataset.in===k)it.classList.toggle('hid',on)});return}
   const eu=e.target.closest('.eu');if(eu){if(Date.now()<noClick)return;const k=eu.dataset.k;if(ESEL.has(k))ESEL.delete(k);else ESEL.add(k);const on=ESEL.has(k);eu.classList.toggle('on',on);eu.querySelector('.ck').textContent=on?'✔':'';return}
-  const xr=e.target.closest('.xr');if(xr){const id=xr.dataset.go,no=xr.dataset.n;dir=id;$('dirSel').value=id;try{localStorage.setItem('dir',dir)}catch(e){}setTitle();$('q').value='';draw();
+  const xr=e.target.closest('.xr');if(xr){const id=xr.dataset.go,no=xr.dataset.n;if(!vis(id))return;dir=id;$('dirSel').value=id;try{localStorage.setItem('dir',dir)}catch(e){}setTitle();$('q').value='';draw();
     const r=D[dir].find(x=>String(x.no)===no),m=r&&marks[r.no];if(r){if(r.sv)showBridge(r);else if(m)map.setView(m.getLatLng(),15);m&&m.openPopup()}return}
   const gh=e.target.closest('.grp');if(gh){showGroupId(gh.dataset.g);return}const it=e.target.closest('.it');if(!it)return;const r=D[dir].find(x=>String(x.no)===it.dataset.n);const m=marks[r.no];if(r.sv)showBridge(r);else{map.setView(m.getLatLng(),15)}m.openPopup()});
 // 노선·방향 드롭다운
@@ -655,13 +689,175 @@ async function pinSave(){
   const R0=(USER.routes||[]).find(x=>x.id===d);if(!R0){note('⚠ 저장된 노선을 찾지 못했습니다',1);redrawKeep();return}
   const R=JSON.parse(JSON.stringify(R0));if(!fix(R)){note('⚠ 노선에서 이 교량을 찾지 못했습니다',1);redrawKeep();return}
   // 화면에는 바로 적용
-  r.st=st;r.en=en;r.ss=1;r.acc='직접 수정';r.lat=st[0];r.lng=st[1];[grps,bss].forEach(o=>{delete o[d]});redrawKeep();
+  r.st=st;r.en=en;r.ss=1;r.ai=0;r.acc='직접 수정';r.lat=st[0];r.lng=st[1];[grps,bss].forEach(o=>{delete o[d]});redrawKeep();
   note('위치를 저장하는 중…');
   try{const rr={...R};delete rr.saved;await gas({op:'save',route:rr});
     const S=(USER.routes||[]).find(x=>x.id===d);if(S){CACHED[d]=JSON.stringify(S);addRoute(S);if(dir===d)redrawKeep()}
-    try{localStorage.setItem('routesCache_r2',JSON.stringify(USER.routes))}catch(e){}
+    try{localStorage.setItem('routesCache',JSON.stringify(USER.routes))}catch(e){}
     note('위치를 저장했습니다 — 팀 전체에 적용(다른 휴대폰은 새로 열면 보임)');ovCheckAll()}
   catch(e){note('⚠ 위치 저장 실패: '+e.message+' — 지금 이 화면에만 적용됨',1)}}
+
+/* ===== 핀 삭제·추가 (✎ 편집 중에만) =====
+   삭제: 편집 목록의 🗑 또는 핀 창의 🗑 → 확인 → 노선 저장(팀 전체). 지운 교량은 이 기기에 기억 → '삭제 되돌리기'
+   추가: 편집 중 지도에서 노선 위를 꾹 누르기(0.7초, PC 오른쪽 클릭) → 교량명·이정(km)·연장(m) 입력 → 노선 저장.
+         분류 ss=4 '직접 추가'(초록 핀), ss=5 'AI 수정'(Claude가 자료로 옮긴 핀; 사람이 고치면 ss=3 '직접 수정'). 이름을 비우면 '직접추가 이정k', 폴더는 새 번호 */
+const PDK='pinDelBak';
+const pdBak=()=>{try{const a=JSON.parse(lsGet(PDK)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
+const sameB=(b,no,nm)=>String(b.no)===String(no)&&clnS(b.name)===clnS(nm);
+function routeOf(d){return (USER.routes||[]).find(x=>x.id===d)||JSON.parse(lsGet('draftRoutes')||'[]').find(x=>x.id===d)}
+async function pinDel(d,no,nm){
+  if(!d||!RT[d]||!RT[d].user){note('이 노선은 핀을 지울 수 없습니다',1);return}
+  const R0=routeOf(d),i=R0?R0.bridges.findIndex(b=>sameB(b,no,nm)):-1;
+  if(i<0){note('⚠ 노선에서 이 교량을 찾지 못했습니다',1);return}
+  const b0=R0.bridges[i];
+  if(!confirm('「'+b0.name+'」 핀을 삭제할까요?\n(이정 '+b0.km+' km · 연장 '+b0.len+' m)\n\n팀 전체에 적용됩니다. 지운 핀은 [편집 → 🗂 삭제 기록]에서 누구나 골라 되살릴 수 있습니다.'))return;
+  map.closePopup();
+  const ok=await routeSave(d,R=>{const j=R.bridges.findIndex(b=>sameB(b,no,nm));if(j<0)return;const bb=R.bridges[j];R.bridges.splice(j,1);
+    R.del=(Array.isArray(R.del)?R.del:[]).concat([{t:Date.now(),i:j,b:bb}]).slice(-100)},'「'+b0.name+'」 삭제를');
+  try{ovCheckAll()}catch(e){}if(EDIT)redrawKeep()}
+async function pinDelUndo(d){
+  const a=pdBak();let k=-1;for(let j=a.length-1;j>=0;j--)if(a[j].d===d){k=j;break}
+  if(k<0){note('이 기기에 되돌릴 삭제 기록이 없습니다',1);return}
+  const x=a[k];if(!confirm('지운 「'+x.b.name+'」 핀을 되살릴까요?\n팀 전체에 적용됩니다.'))return;
+  const ok=await routeSave(d,R=>{if(R.bridges.some(b=>sameB(b,x.b.no,x.b.name)))return;R.bridges.splice(Math.min(x.i,R.bridges.length),0,x.b)},'「'+x.b.name+'」 되살리기를');
+  if(ok!==false){a.splice(k,1);lsSet(PDK,JSON.stringify(a))}
+  try{ovCheckAll()}catch(e){}if(EDIT)redrawKeep()}
+// 핀 창·편집 목록의 🗑 (다른 클릭보다 먼저 처리)
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('.pdel');if(!b)return;e.preventDefault();e.stopPropagation();if(!EDIT){note('✎ 편집 중에만 지울 수 있습니다',1);return}pinDel(dir,b.dataset.no,b.dataset.nm)},true);
+
+/* ===== 교량 정보 수정 (✎ 편집 중 ✎) =====
+   교량명·이정(km)·연장(m)·신축이음·상부형식을 고쳐 노선 저장(팀 전체). 핀 위치·폴더 번호·순서는 그대로.
+   폴더 이름(fn)에 옛 교량명/이정이 들어 있으면 같이 바꿈 */
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('.pedit');if(!b)return;e.preventDefault();e.stopPropagation();if(!EDIT){note('✎ 편집 중에만 고칠 수 있습니다',1);return}infoEdit(dir,b.dataset.no,b.dataset.nm)},true);
+function infoEdit(d,no,nm){
+  if(!d||!RT[d]||!RT[d].user){note('이 노선은 고칠 수 없습니다',1);return}
+  const R0=routeOf(d),b0=R0?R0.bridges.find(b=>sameB(b,no,nm)):null;
+  if(!b0){note('⚠ 노선에서 이 교량을 찾지 못했습니다',1);return}
+  try{map.closePopup()}catch(e){}
+  const F=[['ieNm','name','교량명','type="text" maxlength="60"'],['ieKm','km','이정 (km)','type="number" inputmode="decimal" step="0.001" min="0"'],['ieLen','len','연장 (m)','type="number" inputmode="decimal" step="0.1" min="1" max="5000"'],['ieJt','jt','신축이음','type="text" maxlength="60"'],['ieSup','sup','상부형식','type="text" maxlength="60"']];
+  const body=F.map(f=>'<label class="pef"><span>'+f[2]+'</span><input id="'+f[0]+'" '+f[3]+' value="'+esc(b0[f[1]]??'')+'"></label>').join('')+
+    '<p class="hint" style="margin-top:10px">폴더 '+esc(b0.fn||b0.f||'')+'<br>핀 위치·폴더 번호·조사 순서는 그대로입니다. 저장하면 팀 전체에 적용됩니다.</p>'+
+    '<div class="peft"><button id="ieNo">취소</button><button class="pri" id="ieOk">저장</button></div>';
+  const w=dlg('✎ 교량 정보 수정',body,'');
+  F.forEach(f=>{const el=$(f[0]);el.addEventListener('input',()=>el.parentNode.classList.toggle('chg',String(el.value).trim()!==String(b0[f[1]]??'')))});
+  $('ieNo').onclick=()=>w.remove();
+  $('ieOk').onclick=async()=>{
+    const name=clnS($('ieNm').value).replace(/\s+/g,' ').trim(),kmS=String($('ieKm').value).trim(),lnS=String($('ieLen').value).trim(),km=parseFloat(kmS),len=parseFloat(lnS);
+    if(!name){alert('교량명을 넣어 주세요');$('ieNm').focus();return}
+    if(!isFinite(km)||km<0||km>2000){alert('이정(km)을 넣어 주세요');$('ieKm').focus();return}
+    if(!isFinite(len)||len<1||len>5000){alert('연장(m)을 넣어 주세요 (1~5000)');$('ieLen').focus();return}
+    const nv={name,km:Math.round(km*1000)/1000,len:Math.round(len*10)/10,jt:clnS($('ieJt').value).trim(),sup:clnS($('ieSup').value).trim()};
+    const same=(a,b)=>typeof b==='number'?(+a===b):String(a??'').trim()===b;
+    const ch=Object.keys(nv).filter(k=>!same(b0[k],nv[k]));
+    if(!ch.length){w.remove();note('바뀐 내용이 없습니다');return}
+    if(nv.name!==clnS(b0.name)&&R0.bridges.some(b=>b!==b0&&clnS(b.name)===nv.name)&&!confirm('이 노선에 「'+nv.name+'」 이름의 교량이 이미 있습니다. 그래도 바꿀까요?'))return;
+    const LB={name:'교량명',km:'이정',len:'연장',jt:'신축이음',sup:'상부형식'};
+    if(!confirm('「'+b0.name+'」 정보를 고칠까요?\n\n'+ch.map(k=>LB[k]+': '+(b0[k]??'')+' → '+nv[k]).join('\n')+'\n\n팀 전체에 적용됩니다.'))return;
+    w.remove();
+    await routeSave(d,R=>{const b=R.bridges.find(x=>sameB(x,no,nm));if(!b)return;const old={...b};
+      ch.forEach(k=>b[k]=nv[k]);
+      let fn=String(b.fn||'');
+      if(fn&&ch.includes('name')&&old.name){if(fn.includes(old.name))fn=fn.replace(old.name,nv.name);else if(nmS(old.name)&&fn.includes(nmS(old.name)))fn=fn.replace(nmS(old.name),nmS(nv.name))}
+      if(fn&&ch.includes('km')&&!R.bridges.some(x=>x!==b&&String(x.f)===String(b.f))){const m=fn.match(/^(\d+-)([\d.]+)(k-.*)$/);if(m&&Math.abs(+m[2]-(+old.km))<0.006)fn=m[1]+nv.km.toFixed(2)+m[3]}
+      if(fn!==String(b.fn||''))b.fn=fn},'「'+nv.name+'」 수정을');
+    try{ovCheckAll()}catch(e){}if(EDIT)redrawKeep()};
+  setTimeout(()=>{try{$('ieNm').focus()}catch(e){}},50)}
+// 꾹 누른 곳의 이정 추정: 노선 위 가까운 교량 두 개의 이정으로 비례 계산
+function kmGuess(d,s){const P=bs(d).filter(x=>isFinite(+x.r.km)).map(x=>({s:x.s0,k:+x.r.km})).sort((a,b)=>Math.abs(a.s-s)-Math.abs(b.s-s));
+  if(!P.length)return '';if(P.length===1)return P[0].k.toFixed(2);
+  let a=P[0],b=P.find(x=>Math.abs(x.s-a.s)>200)||P[1];if(Math.abs(b.s-a.s)<1)return a.k.toFixed(2);
+  const v=a.k+(b.k-a.k)*(s-a.s)/(b.s-a.s);return v>=0?v.toFixed(2):''}
+let AP=null;
+function addAt(cx,cy){
+  if(AP||PE||!EDIT||EDIT_DIR!==dir||!RT[dir]||!RT[dir].user)return;
+  const d=dir;let p;try{const rc=map.getContainer().getBoundingClientRect(),c=map._m.getProjection().fromOffsetToCoord(new naver.maps.Point(cx-rc.left,cy-rc.top));p=[c.lat(),c.lng()]}catch(e){return}
+  const sn=snap(d,p);if(sn.d>150){note('노선에서 '+fmtD(sn.d)+' 떨어진 곳입니다 — 노선(파란 선) 위를 꾹 누르세요',1);return}
+  try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}map.closePopup();
+  const max=cum(d).slice(-1)[0];AP={d,s:Math.max(0,Math.min(max-5,sn.s)),len:30};
+  AP.band=L.polyline(subLine(d,AP.s,AP.s+AP.len),{color:'#00a86b',weight:10,opacity:.8,interactive:false}).addTo(map);
+  AP.m=L.marker(ptAt(d,AP.s),{icon:L.divIcon({className:'',html:'<div class="pin sv add" style="width:26px;height:26px;line-height:22px;font-size:16px">+</div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:3000}).addTo(map);
+  const b=document.createElement('div');b.id='apbar';
+  b.innerHTML='<b>＋ 핀 추가 (직접 추가)</b><br>초록 핀 = 교량 시작점(진행방향 앞쪽), 초록 띠 = 교량 구간<br>교량명 <input type="text" id="apNm" maxlength="60" placeholder="비우면 직접추가 이정k" style="width:170px"><br>이정 <input type="number" id="apKm" step="0.01" min="0" value="'+kmGuess(d,AP.s)+'"> km · 연장 <input type="number" id="apLen" min="1" max="5000" placeholder="m"> m<br><button class="ab" id="apOk">추가</button><button class="ab2" id="apNo">취소</button>';
+  $('map').appendChild(b);L.DomEvent.disableClickPropagation(b);L.DomEvent.disableScrollPropagation(b);
+  $('apLen').addEventListener('input',e=>{const v=+e.target.value;if(v>=1&&v<=5000&&AP){AP.len=Math.min(v,max-AP.s);AP.band.setLatLngs(subLine(d,AP.s,AP.s+AP.len))}});
+  $('apNo').onclick=addEnd;$('apOk').onclick=addSave;setTimeout(()=>{try{$('apNm').focus()}catch(e){}},50)}
+function addEnd(){if(!AP)return;try{map.removeLayer(AP.band);map.removeLayer(AP.m)}catch(e){}AP=null;const b=$('apbar');if(b)b.remove()}
+async function addSave(){
+  const km=parseFloat($('apKm').value),len=parseFloat($('apLen').value);
+  if(!isFinite(km)||km<0||km>2000){alert('이정(km)을 넣어 주세요');$('apKm').focus();return}
+  if(!isFinite(len)||len<1||len>5000){alert('연장(m)을 넣어 주세요 (1~5000)');$('apLen').focus();return}
+  const {d,s}=AP,rd=p=>[+p[0].toFixed(6),+p[1].toFixed(6)],st=rd(ptAt(d,s)),en=rd(ptAt(d,s+Math.min(len,cum(d).slice(-1)[0]-s))),nm0=clnS($('apNm').value).replace(/\s+/g,' ').trim(),name=nm0||('직접추가 '+km.toFixed(2)+'k');
+  const R1=routeOf(d);if(R1&&R1.bridges.some(b=>clnS(b.name)===name)&&!confirm('이 노선에 「'+name+'」 이름의 교량이 이미 있습니다. 그래도 추가할까요?'))return;
+  addEnd();
+  await routeSave(d,R=>{const B=R.bridges,no=Math.max(0,...B.map(b=>+b.no||0))+1,f=Math.max(0,...B.map(b=>+b.f||0))+1;
+    const nb={no,sn:'',f,fn:String(f).padStart(2,'0')+'-'+km.toFixed(2)+'k-'+name,name,km:+km.toFixed(2),len,jt:'',ic:'',jc:'',sup:'',st,en,ss:4,new:1};
+    let i=B.findIndex(b=>b.st&&snap(d,b.st).s>s);if(i<0)i=B.length;B.splice(i,0,nb)},'「'+name+'」 추가를');
+  try{ovCheckAll()}catch(e){}if(EDIT)redrawKeep()}
+// 지도 꾹 누르기 (편집 중에만). 두 손가락·끌기·핀 위에서는 무시
+(function(){const el=map.getContainer(),act=new Set();let t=null,x0=0,y0=0;
+  const stop=()=>{clearTimeout(t);t=null};
+  const ok=e=>EDIT&&EDIT_DIR===dir&&!PE&&!AP&&!(e.target.closest&&e.target.closest('.nvm,.leaflet-bar,#pebar,#apbar,#atoast,.nvmt,button,input,a'));
+  el.addEventListener('pointerdown',e=>{act.add(e.pointerId);stop();if(act.size>1||e.button>0||!ok(e))return;x0=e.clientX;y0=e.clientY;const px=e.clientX,py=e.clientY;t=setTimeout(()=>{t=null;addAt(px,py)},700)},true);
+  el.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>10)stop()},true);
+  const up=e=>{act.delete(e.pointerId);stop()};window.addEventListener('pointerup',up,true);window.addEventListener('pointercancel',up,true);
+  el.addEventListener('contextmenu',e=>{if(!EDIT||EDIT_DIR!==dir)return;e.preventDefault();if(t||!ok(e)){return}if(e.pointerType==='touch'||(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents))return;addAt(e.clientX,e.clientY)},true);
+  map.on('dragstart',stop)})();
+
+/* ===== 삭제 기록 (팀 공용) =====
+   노선 저장 자료의 del:[{t:삭제 시각, i:원래 순서, b:교량 자료}] (최근 100개) + 이 기기에만 남은 옛 기록(pinDelBak).
+   🗂 삭제 기록: 지운 핀 목록(새것 먼저) → [지도] 위치 보기 / [되살리기] 하나씩. 편집 중 지도에는 지운 자리 빨간 ✕ */
+function delList(d){const R=routeOf(d);if(!R)return [];const has=b=>R.bridges.some(x=>sameB(x,b.no,b.name));
+  const S=(Array.isArray(R.del)?R.del:[]).filter(x=>x&&x.b&&x.t).map(x=>({src:'s',t:+x.t,b:x.b}));
+  const seen=new Set(S.map(x=>x.b.no+'|'+x.b.name));
+  const Lc=pdBak().filter(x=>x.d===d&&x.b&&!seen.has(x.b.no+'|'+x.b.name)).map(x=>({src:'l',t:+x.t,b:x.b}));
+  return S.concat(Lc).map(x=>({...x,ex:has(x.b)})).sort((a,b)=>b.t-a.t)}
+const tFull=ms=>{try{const t=new Date(ms),p=n=>String(n).padStart(2,'0');return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())+' '+p(t.getHours())+':'+p(t.getMinutes())}catch(e){return ''}};
+function dlg(title,body,foot){let w=$('dlg');if(w)w.remove();w=document.createElement('div');w.id='dlg';
+  w.innerHTML='<div class="bx"><div class="hd"><b>'+title+'</b><button id="dlgX">닫기</button></div><div class="bd">'+body+'</div>'+(foot?'<div class="ft">'+foot+'</div>':'')+'</div>';
+  document.body.appendChild(w);w.onclick=e=>{if(e.target===w)w.remove()};$('dlgX').onclick=()=>w.remove();return w}
+function delUI(d){const A=delList(d);
+  const body=A.length?A.map(x=>'<div class="dr'+(x.ex?' ex':'')+'"><div><b>'+esc(x.b.name)+'</b><small>이정 '+esc(x.b.km)+' km · 연장 '+esc(x.b.len)+' m · 폴더 '+esc(x.b.fn||x.b.f||'')+'</small><small>지운 시각 '+tFull(x.t)+(x.src==='l'?' · 이 기기 기록':'')+(x.ex?' · <b>지금 지도에 같은 핀 있음</b>':'')+'</small></div><div class="bt"><button data-dgo="'+x.t+'" data-dn="'+esc(x.b.name)+'">지도</button>'+(x.ex?'':'<button class="pri" data-drs="'+x.t+'" data-dn="'+esc(x.b.name)+'">되살리기</button>')+'</div></div>').join(''):'<p style="color:#666">이 노선에 지운 핀 기록이 없습니다.</p>';
+  const w=dlg('🗂 삭제 기록 · '+esc((RT[d]||{}).route||'')+' '+esc((RT[d]||{}).dn||'')+' ('+A.length+')',body,'되살리면 원래 위치·이정·연장·폴더 그대로 돌아갑니다(팀 전체 적용). 최근 100개까지 서버에 기록됩니다.');
+  w.querySelectorAll('[data-dgo]').forEach(b=>b.onclick=()=>{const x=A.find(y=>String(y.t)===b.dataset.dgo&&y.b.name===b.dataset.dn);w.remove();if(x&&x.b.st){map.setView(x.b.st,17);note('빨간 ✕ = 지운 「'+x.b.name+'」 자리')}});
+  w.querySelectorAll('[data-drs]').forEach(b=>b.onclick=()=>{w.remove();delRestore(d,+b.dataset.drs,b.dataset.dn)})}
+async function delRestore(d,t,nm){
+  const x=delList(d).find(y=>y.t===t&&y.b.name===nm);if(!x){note('⚠ 삭제 기록을 찾지 못했습니다',1);return}
+  if(x.ex){note('이미 지도에 같은 핀이 있습니다',1);return}
+  if(!confirm('지운 「'+x.b.name+'」 핀을 되살릴까요?\n(이정 '+x.b.km+' km · 연장 '+x.b.len+' m · '+tFull(x.t)+' 삭제)\n\n팀 전체에 적용됩니다.'))return;
+  map.closePopup();
+  const ok=await routeSave(d,R=>{if(Array.isArray(R.del))R.del=R.del.filter(y=>!(y&&+y.t===t&&y.b&&y.b.name===nm));
+    if(R.bridges.some(b=>sameB(b,x.b.no,x.b.name)))return;const B=R.bridges,s0=x.b.st?snap(d,x.b.st).s:null;
+    let i=s0==null?-1:B.findIndex(b=>b.st&&snap(d,b.st).s>s0);if(i<0)i=B.length;B.splice(i,0,x.b)},'「'+x.b.name+'」 되살리기를');
+  if(ok!==false&&x.src==='l'){const a=pdBak().filter(y=>!(y.d===d&&+y.t===t&&y.b&&y.b.name===nm));lsSet(PDK,JSON.stringify(a))}
+  try{ovCheckAll()}catch(e){}if(EDIT)redrawKeep()}
+function delGhosts(d){if(!RT[d]||!RT[d].user)return;delList(d).filter(x=>!x.ex&&x.b.st).forEach(x=>{
+  const m=L.marker(x.b.st,{icon:L.divIcon({className:'',html:'<div class="pin ghost" style="width:22px;height:22px;line-height:18px;font-size:13px">✕</div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:150}).addTo(layer);
+  m.bindPopup('<b>지운 핀: '+esc(x.b.name)+'</b><br><small>이정 '+esc(x.b.km)+' km · 연장 '+esc(x.b.len)+' m<br>'+tFull(x.t)+' 삭제</small><button class="pdel pp prs" data-t="'+x.t+'" data-dn="'+esc(x.b.name)+'" style="color:#1f4e79;border-color:#9fb6cc;background:#eef4fb">↺ 되살리기</button>')})}
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('.prs');if(!b)return;e.preventDefault();e.stopPropagation();delRestore(dir,+b.dataset.t,b.dataset.dn)},true);
+
+/* ===== CSV 내보내기 =====
+   ⬇ CSV → [이 노선] 또는 [전체 노선]. 교량 순서·폴더·이정·연장·위치·KRISS 측정 결과(상태·시각·조사명).
+   엑셀에서 한글이 깨지지 않게 UTF-8 BOM. 앱(1.4 이상)은 BridgeApp.saveFile 로 저장 위치를 골라 저장 */
+const csvQ=v=>{v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function csvRows(d){const R=routeOf(d);if(!R||!D[d])return [];try{groups(d)}catch(e){}
+  const K=(KSo()[d])||R.ks||{},ord=(()=>{try{return units(d).flatMap(g=>g.m.map(x=>x.r))}catch(e){return D[d]}})();
+  return ord.map(r=>{const s=K['F'+r.f]&&K['F'+r.f].st!=='wait'?K['F'+r.f]:null,p=a=>a&&a.length===2?[a[0],a[1]]:['',''];const st=p(r.st),en=p(r.en);
+    return [R.route,R.dn,r.on||'',r.fl||'',r.fn||r.f||'',r.name,r.km,r.len,r.jt,r.sup,(r.fr||r.to)?(r.fr||'')+' ~ '+(r.to||''):'',r.acc,st[0],st[1],en[0],en[1],s?(KS_L[s.st]||s.st).replace(/^[^가-힣A-Za-z]+/,''):'측정 없음',s?tFull(s.ms):'',s?s.name||'':'',s?s.by||'':'']})}
+const CSV_H=['노선','방향','교량순 번호','조사순 번호','폴더','교량명','이정(km)','연장(m)','신축이음','상부형식','구간','위치 근거','시작 위도','시작 경도','끝 위도','끝 경도','KRISS 측정','측정 시각','조사명','기록'];
+function fileSave(name,text){const data='﻿'+text;
+  if(window.BridgeApp&&typeof BridgeApp.saveFile==='function'){try{BridgeApp.saveFile(name,'text/csv',data);return}catch(e){}}
+  if(window.BridgeApp){note('이 앱 버전은 파일 저장이 안 됩니다 — 앱을 1.4로 업데이트하거나 크롬에서 사이트를 열어 받으세요',1);return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);note('CSV 파일을 받았습니다: '+name)}
+function csvExport(all){const ids=all?(USER.routes||[]).map(x=>x.id).filter(id=>D[id]):[dir];
+  const rows=[];ids.sort((a,b)=>((RT[a]||{}).route+(RT[a]||{}).dn).localeCompare((RT[b]||{}).route+(RT[b]||{}).dn,'ko')).forEach(id=>rows.push(...csvRows(id)));
+  if(!rows.length){note('내보낼 교량이 없습니다',1);return}
+  const t=new Date(),ymd=t.getFullYear()+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0'),R=RT[dir]||{};
+  const name=(all?'교량조사_전체노선_':'교량조사_'+(R.route||'')+'_'+(R.dn||'')+'_')+ymd+'.csv';
+  fileSave(name.replace(/[\\/:*?"<>|\s]+/g,'_'),[CSV_H].concat(rows).map(r=>r.map(csvQ).join(',')).join('\r\n'))}
+$('csvBtn').addEventListener('click',()=>{const R=RT[dir]||{},n=(USER.routes||[]).filter(x=>D[x.id]).length;
+  const w=dlg('⬇ CSV로 받기','<button class="opt pri" id="csvOne"><b>이 노선</b> — '+esc((R.route||'')+' · '+(R.dn||''))+' ('+(D[dir]||[]).length+'개 교량)</button><button class="opt" id="csvAll"><b>전체 노선</b> — '+n+'개 노선</button>',
+    '항목: 노선·방향·교량순/조사순 번호·폴더·교량명·이정·연장·신축이음·상부형식·구간·위치 근거·시작/끝 좌표·KRISS 측정 결과(상태·시각·조사명). 엑셀에서 바로 열립니다.');
+  $('csvOne').onclick=()=>{w.remove();csvExport(false)};$('csvAll').onclick=()=>{w.remove();note('전체 노선 CSV를 만드는 중…');setTimeout(()=>csvExport(true),50)}});
 
 /* ===== 400m 묶음 =====
    1102 조사 교량을 노선(진행) 순서로 놓고, 앞 교량 끝 ~ 다음 교량 시작 간격이 400m 이내면 같은 묶음.
@@ -813,8 +1009,8 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-10ov';
-fetch('../../version.txt?nochk='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
+const PAGE_VER='2026-12-18fx';
+fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
 if(TEST){
@@ -967,7 +1163,7 @@ function ksBox(d,k){if(!k)return '';const s=ksGet(d,k);
     (s.st!=='run'?'<button onclick="ksReset(\''+esc(d)+'\',\''+esc(k)+'\')">다시 측정</button>':'')+'</div>'}
 window.ksReset=async(d,k)=>{
   const kn=String(k).replace(/^F/,'');if(!confirm('묶음 '+kn+'을(를) 다시 측정 대상으로 돌릴까요?\nKRISS가 다음에 이 구간을 지날 때 다시 자동측정합니다. (팀 전체 적용)'))return;
-  try{throw new Error('테스트 페이지는 서버에 저장하지 않습니다');const r=await fetch(GAS_URL,{method:'POST',body:JSON.stringify({op:'status',id:d,key:k,st:'wait',ms:Date.now(),name:'',by:'웹지도'})});
+  try{const r=await fetch(GAS_URL,{method:'POST',body:JSON.stringify({op:'status',id:d,key:k,st:'wait',ms:Date.now(),name:'',by:'웹지도'})});
     const j=await r.json();if(!j.ok)throw new Error(j.error||'저장 실패');
     {const K=KSo();(K[d]=K[d]||{})[k]=j.ks}const S=(USER.routes||[]).find(x=>x.id===d);if(S){S.ks=Object.assign({},S.ks,{[k]:j.ks});CACHED[d]=JSON.stringify(S)}
     if(j.ver)KVER=j.ver;if(dir===d)redrawKeep();note('묶음 '+kn+' — 다시 측정 대상으로 돌렸습니다 (팀 전체 적용)')}
@@ -975,7 +1171,7 @@ window.ksReset=async(d,k)=>{
 // 팀(다른 휴대폰·KRISS)이 바꾼 내용을 10초마다 확인해서 반영. 편집 중에는 끝난 뒤 반영
 var KVER=null,KBUSY=false,KLOAD=null;
 async function ksPoll(){
-  return;KBUSY=true;
+  if(!GAS_URL||KBUSY||document.hidden||ROUTES_LOADING)return;KBUSY=true;
   try{const r=await fetch(GAS_URL+'?v=1&t='+Date.now(),{cache:'no-store'});const j=await r.json();
     if(j&&j.ver){
       if(KVER===null){KVER=KLOAD||j.ver;(USER.routes||[]).forEach(R=>{CACHED[R.id]=JSON.stringify(R)})}
@@ -1004,11 +1200,11 @@ function cleanRoute(R){
     line:R.line.map(pt).filter(Boolean),
     ics:R.ics.map(c=>({n:clnS(c.n),km:num(c.km),lat:num(c.lat),lng:num(c.lng)})),
     bridges:R.bridges.map(b=>({no:num(b.no),km:num(b.km),name:clnS(b.name),jt:clnS(b.jt),len:num(b.len),sup:clnS(b.sup),ic:clnS(b.ic),jc:clnS(b.jc),
-      st:pt(b.st)||[0,0],en:pt(b.en),ss:num(b.ss),sn:nv(b.sn),f:nv(b.f),fn:nv(b.fn),gapx:b.gapx==null?b.gapx:num(b.gapx)}))};
+      st:pt(b.st)||[0,0],en:pt(b.en),ss:num(b.ss),fx:b.fx?1:0,sn:nv(b.sn),f:nv(b.f),fn:nv(b.fn),gapx:b.gapx==null?b.gapx:num(b.gapx)}))};
 }
 function addRoute(R){ const _ks=R&&R.ks&&typeof R.ks==='object'?R.ks:{}; R=cleanRoute(R);if(!R)return; const id=R.id;(window.KS=window.KS||{})[id]=_ks;[grps,bss,cums].forEach(o=>{delete o[id]});ORD[id]=R.ord&&R.ord.order.length?R.ord:null;
   D[id]=R.bridges.map(b=>({no:b.no,km:b.km,name:b.name,div:R.dn,sec:'',jt:b.jt,type:'본선교량',len:b.len,sup:b.sup,grade:'',fr:b.ic,to:b.jc,lat:b.st[0],lng:b.st[1],
-    acc:b.ss===3?'직접 수정':b.ss===2?'OSM 교량명 일치':b.ss===1?'OSM 교량 구간(이정 근접)':'이정(A1) 계산',sv:true,pk:b.km,pts:'',sn:b.sn,f:b.f,fn:b.fn,gapx:b.gapx,st:b.st,en:b.en,ss:b.ss>0?1:0}));
+    acc:b.ss===5?'AI 수정':b.ss===4?'직접 추가':b.ss===3?'직접 수정':b.ss===2?'OSM 교량명 일치':b.ss===1?'OSM 교량 구간(이정 근접)':'이정(A1) 계산',sv:true,pk:b.km,pts:'',sn:b.sn,f:b.f,fn:b.fn,gapx:b.gapx,st:b.st,en:b.en,ss:b.ss>0?1:0,add:b.ss===4?1:0,ai:b.ss===5?1:0,fx:b.fx?1:0}));
   lines[id]=R.line;ICS[id]=R.ics.map(c=>({...c,k:/JCT/.test(c.n)?'JCT':'IC',d:''}));
   RT[id]={route:R.route,dn:R.dn,gen:1,user:1,foot:'교량·폴더: '+(R.src||'첨부 파일')+' · 노선·IC: OpenStreetMap · 위치: OSM 교량 구간+이정(A1) · 배경지도 © NAVER Corp.'};
   const sel=$('dirSel');let og=[...sel.querySelectorAll('optgroup')].find(o=>o.label===R.route);if(!og){og=document.createElement('optgroup');og.label=R.route;sel.appendChild(og)}
@@ -1024,13 +1220,13 @@ function removeRoute(id){delete D[id];delete lines[id];delete ICS[id];delete RT[
   if(dir===id){dir=firstVis();setTitle();draw()}}
 // 저장 서버 응답이 느려서(5~10초) 마지막으로 받은 노선을 이 기기에 기억해 두고 열자마자 먼저 보여 줌 → 서버 응답이 오면 바뀐 것만 갱신
 let CACHED={};const CHANGED=new Set();
-function loadCachedRoutes(){try{JSON.parse(lsGet('routesCache_r2')||'[]').forEach(R=>{if(cleanRoute(R)){CACHED[R.id]=JSON.stringify(R);addRoute(R)}})}catch(e){}}
+function loadCachedRoutes(){try{JSON.parse(lsGet('routesCache')||'[]').forEach(R=>{if(cleanRoute(R)){CACHED[R.id]=JSON.stringify(R);addRoute(R)}})}catch(e){}}
 async function loadUserRoutes(){
-  try{const r=await fetch('routes_r2.json?t='+Date.now(),{cache:'no-store'});
+  try{const r=await fetch(GAS_URL?GAS_URL+'?t='+Date.now():'routes.json?t='+Date.now(),{cache:'no-store'});
     if(r.ok){const j=await r.json();if(j.ver)KLOAD=j.ver;USER={routes:(j.routes||[]).filter(x=>cleanRoute(x))};
       const ids=new Set(USER.routes.map(R=>R.id));Object.keys(CACHED).forEach(id=>{if(!ids.has(id)){CHANGED.add(id);removeRoute(id)}});   // 다른 사람이 지운 노선
       USER.routes.forEach(R=>{const s=JSON.stringify(R);if(CACHED[R.id]!==s){CHANGED.add(R.id);addRoute(R)}});
-      try{localStorage.setItem('routesCache_r2',JSON.stringify(USER.routes))}catch(e){}}}catch(e){}
+      try{localStorage.setItem('routesCache',JSON.stringify(USER.routes))}catch(e){}}}catch(e){}
   try{JSON.parse(lsGet('draftRoutes')||'[]').forEach(R=>{if(!(USER.routes||[]).some(x=>x.id===R.id)){R.draft=1;addRoute(R)}})}catch(e){}
   ROUTES_LOADING=false;const nr=$('noRt');if(nr)nr.textContent='노선 없음 — "노선 추가"에서 만드세요';
   ovCheckAll();
@@ -1142,10 +1338,10 @@ function ovCheckAll(force){try{
   const sig=all.map(o=>o.rid+'|'+o.a+'|'+o.b).sort().join('\n');
   if(!all.length){OV_SIG=sig;const w=$('ovw');if(w&&w.dataset.k==='all')w.style.display='none';return}
   if(sig===OV_SIG&&!force)return;OV_SIG=sig;overlapPopup(all,null,'all')}catch(e){}}
-async function jointsIndex(){if(JOINTS)return JOINTS;const j=await (await fetch('../../joints.json')).json();const m={};j.rows.forEach(r=>{(m[r[0]]=m[r[0]]||[]).push(r)});return JOINTS=m}
+async function jointsIndex(){if(JOINTS)return JOINTS;const j=await (await fetch('joints.json')).json();const m={};j.rows.forEach(r=>{(m[r[0]]=m[r[0]]||[]).push(r)});return JOINTS=m}
 // 국토지리정보원 연속수치지형도(1:5000) 교량 도형 중 고속도로 위 교량: [이름, 연장, 한쪽 끝, 다른 끝]
-let NGII=null;async function ngiiIndex(){if(NGII)return NGII;try{NGII=await (await fetch('../../ngii_br.json?v='+PAGE_VER)).json()}catch(e){NGII=[]}return NGII}
-async function coordsIndex(){if(COORDS)return COORDS;const j=await (await fetch('../../coords.json')).json();const m={};j.rows.forEach(r=>{(m[r[0]]=m[r[0]]||[]).push(r)});return COORDS=m}
+let NGII=null;async function ngiiIndex(){if(NGII)return NGII;try{NGII=await (await fetch('ngii_br.json?v='+PAGE_VER)).json()}catch(e){NGII=[]}return NGII}
+async function coordsIndex(){if(COORDS)return COORDS;const j=await (await fetch('coords.json')).json();const m={};j.rows.forEach(r=>{(m[r[0]]=m[r[0]]||[]).push(r)});return COORDS=m}
 // OpenStreetMap(Overpass) 서버 여러 곳에 동시에 묻고 가장 먼저 온 답을 씀 (한 곳이 죽어 있어도 멈추지 않게)
 const OVP=['https://overpass.openstreetmap.fr/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 async function overpass(q,log){
@@ -1412,7 +1608,7 @@ async function buildRoute(B,srcName,log){
   return {id:'u_'+osmName+'_'+dname,route,dn,src:srcName,created:new Date().toISOString().slice(0,10),line:thin.map(r6),ics:Object.values(ic).sort((a,b)=>a.s-b.s).map(c=>({n:c.n,km:+(c.s/1000).toFixed(2),lat:c.lat,lng:c.lng})),bridges};
 }
 // 구글 Apps Script 서버에 저장 (text/plain 으로 보내 CORS 사전요청 없이 동작)
-async function gas(body){throw new Error('테스트 페이지 — 서버에 저장하지 않습니다');if(!GAS_URL)throw new Error('저장 서버가 아직 연결되지 않았습니다.');
+async function gas(body){if(!GAS_URL)throw new Error('저장 서버가 아직 연결되지 않았습니다.');
   let r;try{r=await fetch(GAS_URL,{method:'POST',body:JSON.stringify(body)})}catch(e){throw new Error('저장 서버에 연결하지 못했습니다(인터넷 확인).')}
   let j;try{j=await r.json()}catch(e){throw new Error('저장 서버 응답 오류 '+r.status)}
   if(!j.ok)throw new Error(j.error||'저장 실패');USER={routes:(j.routes||[]).filter(x=>cleanRoute(x))};return j}
@@ -1461,8 +1657,4 @@ loadUserRoutes().then(()=>{const sd=lsGet('dir');const nd=vis(sd)?sd:(vis(dir)?d
   else if(dir&&CHANGED.has(dir)){const c=map.getCenter(),z=map.getZoom(),wasFirst=!Object.keys(CACHED).length;setTitle();if(tab==='list'){draw();if(!wasFirst)map.setView(c,z,{animate:false})}else if(tab==='info')info();if(gWatch!=null)appTargets()}   // 보고 있던 노선이 바뀌었으면 화면 위치 그대로 갱신
   else if(!dir&&tab==='list')draw()});
 }
-</script><div id="fxb" style="position:fixed;left:8px;bottom:8px;z-index:99999;background:#fff;border:2px solid #c62828;border-radius:8px;box-shadow:0 2px 10px #0004;font:13px sans-serif;max-width:min(600px,95vw)">
-<div style="padding:6px 10px;background:#c62828;color:#fff;cursor:pointer" onclick="var l=document.getElementById('fxl');l.style.display=l.style.display=='none'?'block':'none'">테스트 · 서버 저장 안 됨 · 수도권제2순환선 6개 노선 선 정리 (14건) ▾</div>
-<div id="fxl" style="display:none"><div style="padding:6px 10px;color:#333">각 노선 선을 자기 구간·자기 차로로 잘라 다시 그림 · IC 이정은 엑셀 기준 · 핀은 그대로</div>
-<ul style="margin:0;padding:0 10px 8px 26px;max-height:45vh;overflow:auto"><li data-r="u_수도권제2순환고속도로_화도" data-q=""><b>화도방향</b> · 선 — <span style="color:#1f5fbf">72.8 km → 18.4 km (엑셀 301.8~320.2 km 구간)</span></li><li data-r="u_수도권제2순환고속도로_화도" data-q=""><b>화도방향</b> · IC — <span style="color:#1f5fbf">양평 302.08, 두물머리 309.20, 조안 314.41, 화도JCT 319.50</span></li><li data-r="u_수도권제2순환고속도로_양평" data-q=""><b>양평방향</b> · 복포천교(양평) — <span style="color:#8a4b00">그대로 (팀 직접수정 핀, 선에서 24m)</span></li><li data-r="u_수도권제2순환고속도로_양평" data-q=""><b>양평방향</b> · 선 — <span style="color:#1f5fbf">72.8 km → 19.2 km (엑셀 301.0~320.2 km 구간)</span></li><li data-r="u_수도권제2순환고속도로_양평" data-q=""><b>양평방향</b> · IC — <span style="color:#1f5fbf">화도JCT 318.40, 조안 313.30, 두물머리 308.08, 양평 300.96</span></li><li data-r="u_수도권제2순환고속도로_양주포천" data-q=""><b>양주방향(포천구간)</b> · 선 — <span style="color:#1f5fbf">72.8 km → 7.6 km (엑셀 -0.8~6.8 km 구간)</span></li><li data-r="u_수도권제2순환고속도로_양주포천" data-q=""><b>양주방향(포천구간)</b> · IC — <span style="color:#1f5fbf">소흘JCT -0.49, 옥정 3.92, 양주 5.60</span></li><li data-r="u_수도권제2순환고속도로_서울" data-q=""><b>서울방향</b> · 선 — <span style="color:#1f5fbf">72.8 km → 7.6 km (엑셀 -0.8~6.8 km 구간)</span></li><li data-r="u_수도권제2순환고속도로_서울" data-q=""><b>서울방향</b> · IC — <span style="color:#1f5fbf">양주 5.40, 옥정 3.73, 소흘JCT -0.69</span></li><li data-r="u_수도권제2순환고속도로_파주" data-q=""><b>파주방향</b> · 선 — <span style="color:#1f5fbf">72.8 km → 19.4 km (엑셀 6.8~26.2 km 구간)</span></li><li data-r="u_수도권제2순환고속도로_파주" data-q=""><b>파주방향</b> · IC — <span style="color:#1f5fbf">북양주 10.14, 서양주 15.39, 법원 25.56</span></li><li data-r="u_수도권제2순환고속도로_양주" data-q=""><b>양주방향(파주구간)</b> · 법원IC-2교(양주) — <span style="color:#8a4b00">그대로 (본선 교량 아님·IC 램프로 보임, 선에서 47m)</span></li><li data-r="u_수도권제2순환고속도로_양주" data-q=""><b>양주방향(파주구간)</b> · 선 — <span style="color:#1f5fbf">72.8 km → 19.2 km (엑셀 6.8~26.0 km 구간)</span></li><li data-r="u_수도권제2순환고속도로_양주" data-q=""><b>양주방향(파주구간)</b> · IC — <span style="color:#1f5fbf">법원 25.35, 서양주 15.18, 북양주 9.94</span></li></ul></div></div>
-<script>document.getElementById('fxl').addEventListener('click',function(e){var li=e.target.closest('li');if(!li)return;var s=document.getElementById('dirSel');s.value=li.dataset.r;s.dispatchEvent(new Event('change'));setTimeout(function(){var q=document.getElementById('q');if(q&&!/IC$/.test(li.dataset.q)){q.value=li.dataset.q;q.dispatchEvent(new Event('input'))}},300)});</script></body></html>
+</script></body></html>
