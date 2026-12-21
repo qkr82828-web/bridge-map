@@ -4,7 +4,7 @@
 <script>/* 수도권제2순환선 합치기 테스트: 서버 저장 차단 + 본 지도와 기억값 분리 */
 (function(){const px='r2t:',S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;
 S.getItem=function(k){return g.call(this,px+k)};S.setItem=function(k,v){return s.call(this,px+k,v)};S.removeItem=function(k){return r.call(this,px+k)};
-try{if(!localStorage.getItem('dir'))localStorage.setItem('dir','u_수도권제2순환고속도로_파주')}catch(e){}
+try{if(!localStorage.getItem('dir'))localStorage.setItem('dir','u_수도권제2순환고속도로_양주IC진출')}catch(e){}
 const F=window.fetch.bind(window),J=o=>Promise.resolve(new Response(JSON.stringify(o),{status:200,headers:{'Content-Type':'application/json'}}));
 window.fetch=function(u,o){const t=typeof u==='string'?u:(u&&u.url)||String(u);
  if(t.includes('script.google.com')){if(o&&o.method&&o.method.toUpperCase()!=='GET')return J({ok:false,error:'테스트 페이지라 서버에 저장되지 않습니다.'});if(t.includes('v=1'))return J({});return F('data.json?t='+Date.now(),{cache:'no-store'})}
@@ -1650,8 +1650,7 @@ function addUI(){
 // 마지막으로 고른 노선·방향으로 시작 (사이트·이 기기 노선을 불러온 뒤 다시 확인)
 loadCachedRoutes();   // 이 기기에 기억된 노선을 먼저 보여 줌
 try{const sd=localStorage.getItem('dir');if(vis(sd))dir=sd;else if(!dir)dir=firstVis()}catch(e){}
-setTitle();draw()
-try{[[[[37.8180682, 127.1494961], [37.8173717, 127.1479496], [37.8170757, 127.147291], [37.8169216, 127.1468659], [37.8168918, 127.1467815], [37.816748, 127.1462595], [37.8167125, 127.1460938], [37.8166697, 127.1458816], [37.8166162, 127.1455389], [37.816585, 127.1452681], [37.8165717, 127.1450044], [37.8165717, 127.144783], [37.816585, 127.144539], [37.8166062, 127.1443133], [37.8166497, 127.14402], [37.8166998, 127.1437704], [37.816751, 127.1435278], [37.8168221, 127.1432563], [37.8169198, 127.1429076], [37.8170256, 127.1425585], [37.8170564, 127.1424215], [37.8170923, 127.1422622], [37.8170941, 127.1422514], [37.8171644, 127.1418407], [37.8172152, 127.1415648], [37.8172952, 127.1412662], [37.8173699, 127.1410498], [37.8174608, 127.140853], [37.8175545, 127.1406923], [37.8176647, 127.1405445], [37.8178014, 127.1403877], [37.8178653, 127.1403144], [37.818327, 127.1399001], [37.8185772, 127.1396756]],'#e6007e','가'],[[[37.8208556, 127.1379092], [37.8201242, 127.1383776], [37.8195259, 127.1387647], [37.8189931, 127.1390484], [37.8188725, 127.1391195], [37.8186117, 127.1392784], [37.8183712, 127.1394559], [37.8182045, 127.1395879], [37.8179589, 127.1397587], [37.8178393, 127.1398575]],'#0077ff','나']].forEach(([l,c,n])=>{L.polyline(l,{color:c,weight:6,opacity:.9}).addTo(map);const m=l[n==='가'?Math.floor(l.length*.55):Math.floor(l.length*.75)];L.marker(m,{icon:L.divIcon({className:'',html:'<div style="background:'+c+';color:#fff;font:700 14px sans-serif;border:2px solid #fff;border-radius:50%;width:26px;height:26px;line-height:26px;text-align:center">'+n+'</div>',iconSize:null}),zIndexOffset:900}).addTo(map)})}catch(e){console.error('ramp',e)};
+setTitle();draw();
 if(TEST)window.__rb={readTable,tableToBridges,buildRoute,addRoute,saveToSite,deleteFromSite,loadUserRoutes,addUI,PJ,appTargets,USER:()=>USER,onPos,ptAt,groups,dir:()=>dir,CFG:()=>CFG,overlapPopup,OVL:()=>OVL};
 loadUserRoutes().then(()=>{const sd=lsGet('dir');const nd=vis(sd)?sd:(vis(dir)?dir:firstVis());
   if(nd!==dir){dir=nd;setTitle();if(tab==='list')draw();else if(tab==='info')info()}
