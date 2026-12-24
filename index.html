@@ -357,7 +357,7 @@ body.measuring #atoast{top:60px}
 <select id="dirSel" class="dsel" aria-label="노선·방향 선택"><optgroup label="대전당진선"><option value="대전">대전당진선 · 대전방향</option><option value="당진">대전당진선 · 당진방향</option></optgroup><optgroup label="평택제천선"><option value="제천">평택제천선 · 제천방향</option></optgroup></select>
 <div class="seg sm" id="tabs"><button data-t="list" class="on">교량 목록</button><button data-t="add">노선 추가</button></div>
 <div id="lhd"><input id="q" type="search" autocomplete="off" placeholder="🔍 교량 검색 (교량명·신축이음형식, 다른 노선도 찾음)">
-<div id="numsw" class="numsw"><span>번호</span><button data-m="b">교량순</button><button data-m="f">조사순</button><button id="edBtn" class="edb" title="조사 순서 바꾸기 · 핀 추가·삭제">✎ 편집</button><button id="csvBtn" class="edb" title="교량 목록·KRISS 측정 결과를 CSV(엑셀) 파일로 받기">⬇ CSV</button><button id="rgBtn" class="edb" title="지금 핀 위치대로 교량을 다시 묶고(400m) 노선 순서로 번호를 다시 매김">↻ 재설정</button></div>
+<div id="numsw" class="numsw"><span>번호</span><button data-m="b">교량순</button><button data-m="f">조사순</button><button id="edBtn" class="edb" title="조사 순서 바꾸기 · 핀 추가·삭제">✎ 편집</button><button id="csvBtn" class="edb" title="교량 목록·KRISS 측정 결과를 CSV(엑셀) 파일로 받기">⬇ CSV</button><button id="xlBtn" class="edb" title="최종결과 엑셀과 같은 모양의 조사 양식(xlsx)으로 받기">⬇ 엑셀</button><button id="rgBtn" class="edb" title="지금 핀 위치대로 교량을 다시 묶고(400m) 노선 순서로 번호를 다시 매김">↻ 재설정</button></div>
 <div id="cnt"></div>
 <div class="lg"><span>점선=추정위치</span></div>
 <div id="lhint" style="font-size:12px;color:#555;margin-top:4px">교량을 누르면 위치와 정보가 표시됩니다.</div></div></div>
@@ -850,7 +850,33 @@ $('csvBtn').addEventListener('click',()=>{const R=RT[dir]||{},n=(USER.routes||[]
   const w=dlg('⬇ CSV로 받기','<button class="opt pri" id="csvOne"><b>이 노선</b> — '+esc((R.route||'')+' · '+(R.dn||''))+' ('+(D[dir]||[]).length+'개 교량)</button><button class="opt" id="csvAll"><b>전체 노선</b> — '+n+'개 노선</button>',
     '항목: 노선·방향·교량순/조사순 번호·폴더·교량명·이정·연장·신축이음·상부형식·구간·위치 근거·시작/끝 좌표·KRISS 측정 결과(상태·시각·조사명). 엑셀에서 바로 열립니다.');
   $('csvOne').onclick=()=>{w.remove();csvExport(false)};$('csvAll').onclick=()=>{w.remove();note('전체 노선 CSV를 만드는 중…');setTimeout(()=>csvExport(true),50)}});
-
+/* ===== 엑셀로 받기 (최종결과 양식) =====
+   지도 교량 + 사용자가 고른 최종결과 엑셀 → 같은 모양의 xlsx. 측정값은 빈칸. 고른 엑셀은 사이트에 올리지 않고,
+   측정값을 뺀 기본 항목만 이 기기(브라우저 IndexedDB)에 기억해 다음부터 다시 고르지 않아도 됨. 만드는 코드는 xl_export.js */
+const xlDb=(m,v)=>new Promise((ok,no)=>{const q=indexedDB.open('xlout',1);q.onupgradeneeded=()=>q.result.createObjectStore('b');q.onerror=()=>no(q.error);
+  q.onsuccess=()=>{const db=q.result,t=db.transaction('b',m==='get'?'readonly':'readwrite'),r=m==='get'?t.objectStore('b').get('base'):t.objectStore('b').put(v,'base');t.oncomplete=()=>{db.close();ok(r.result)};t.onerror=()=>{db.close();no(t.error)}}});
+const XL_COL=['No','본부','지사','노선','교량명','방향','연장','이정','형식','지점','형식구분','온도팽창계수','신축장(m)','관측소'];
+async function xlExport(all,base){
+  note('엑셀을 만드는 중…');await loadScript('xl_export.js?v='+PAGE_VER);
+  const rs=(USER.routes||[]).filter(x=>D[x.id]);if(!all&&!rs.some(x=>x.id===dir))throw new Error('서버에 저장된 노선만 엑셀로 받을 수 있습니다');
+  const r=XLOUT.build(rs,XLOUT.readBase(base.rows),all?null:dir),b=await XLOUT.toBlob(r),t=new Date(),R=RT[dir]||{};
+  const nm=('신축이음조사_'+(all?'전체노선':R.route+'_'+R.dn)+'_'+t.getFullYear()+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0')).replace(/[\\/:*?"<>|\s]+/g,'_')+'.xlsx';
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nm;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+  note('엑셀을 받았습니다 — 교량 '+r.nb+'개, '+r.rows.length+'줄'+(r.chk.length?' · 확인 필요 '+r.chk.length+'건(둘째 시트)':''))}
+async function xlDlg(){
+  if(window.BridgeApp){note('엑셀 받기는 앱에서 안 됩니다 — 크롬에서 사이트를 열어 받으세요',1);return}
+  let base=null;try{base=await xlDb('get')}catch(e){}
+  const R=RT[dir]||{},n=(USER.routes||[]).filter(x=>D[x.id]).length;
+  const w=dlg('⬇ 엑셀로 받기 (최종결과 양식)','<div style="margin-bottom:8px">① 기준 엑셀: <b id="xlNm">'+(base?esc(base.name):'아직 고르지 않음')+'</b><br><input type="file" id="xlF" accept=".xlsx" style="margin-top:5px;max-width:100%"></div><button class="opt pri" id="xlOne"><b>② 이 노선</b> — '+esc((R.route||'')+' · '+(R.dn||''))+'</button><button class="opt" id="xlAll"><b>② 전체 노선</b> — '+n+'개 노선</button>',
+    '최종결과 엑셀을 고르면 본부·지사·형식·지점·신축장 등을 가져오고, 노선·교량명·연장·이정은 지도 값으로 채웁니다. 조사일자·온도·측정유간은 빈칸입니다. 고른 엑셀은 사이트에 올라가지 않으며, 측정값을 뺀 기본 항목만 이 기기에 기억합니다.');
+  const btn=v=>{['xlOne','xlAll'].forEach(k=>$(k).disabled=v);$('xlF').disabled=v};
+  $('xlF').onchange=async e=>{const f=e.target.files[0];if(!f)return;btn(true);$('xlNm').textContent=f.name+' 읽는 중…';await new Promise(r=>setTimeout(r,60));
+    try{const T=await readTable(f);await loadScript('xl_export.js?v='+PAGE_VER);XLOUT.readBase(T);const h=T[0].map(x=>String(x).replace(/\s/g,'')),ix=XL_COL.map(c=>h.indexOf(c));
+      base={name:f.name,rows:T.filter(r=>r[ix[4]]!=='').map(r=>ix.map(i=>r[i]))};try{await xlDb('put',base)}catch(x){}$('xlNm').textContent=f.name+' ✔'}
+    catch(x){$('xlNm').textContent=base?base.name:'아직 고르지 않음';alert('읽지 못했습니다: '+x.message)}btn(false)};
+  const go=all=>async()=>{if(!base){alert('먼저 최종결과 엑셀을 골라 주세요');return}w.remove();try{await xlExport(all,base)}catch(e){note('⚠ 엑셀 만들기 실패: '+e.message,1)}};
+  $('xlOne').onclick=go(false);$('xlAll').onclick=go(true)}
+$('xlBtn').addEventListener('click',xlDlg);
 /* ===== 400m 묶음 =====
    1102 조사 교량을 노선(진행) 순서로 놓고, 앞 교량 끝 ~ 다음 교량 시작 간격이 400m 이내면 같은 묶음.
    간격 = 중심 간 거리 − (앞 교량 연장 + 다음 교량 연장)/2. 위치가 겹치면 음수 → 같은 묶음 */
@@ -1001,7 +1027,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-24a';
+const PAGE_VER='2026-12-24b';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
