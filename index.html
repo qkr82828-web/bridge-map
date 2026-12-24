@@ -665,9 +665,9 @@ function pinEdit(m,r){
   m.getElement().classList.add('pe');m.setZIndexOffset(3000);m.dragging.enable();
   PE.ev={drag:()=>{PE.s0=snap(d,[m.getLatLng().lat,m.getLatLng().lng]).s;upd()},dragend:()=>m.setLatLng(ptAt(d,PE.s0))};m.on(PE.ev);
   const b=document.createElement('div');b.id='pebar';
-  b.innerHTML='<b>✎ '+esc(r.name)+' 위치 고치기</b><br>핀을 끌어 <b>교량 시작점</b>(진행방향 앞쪽)에 놓으세요. 분홍 띠 = 교량 구간<br>지도 교량 길이 <input type="number" id="peLen" min="5" max="3000" value="'+PE.len+'"> m · 옮긴 거리 <b id="peMv">0m</b><br><button class="ab" id="peOk">저장</button><button class="ab2" id="peNo">취소</button>';
+  b.innerHTML='<b>✎ '+esc(r.name)+' 위치 고치기</b><br>핀을 끌어 <b>교량 시작점</b>(진행방향 앞쪽)에 놓으세요. 분홍 띠 = 교량 구간<br>지도 교량 길이 <input type="number" id="peLen" min="5" max="10000" value="'+PE.len+'"> m · 옮긴 거리 <b id="peMv">0m</b><br><button class="ab" id="peOk">저장</button><button class="ab2" id="peNo">취소</button>';
   $('map').appendChild(b);L.DomEvent.disableClickPropagation(b);L.DomEvent.disableScrollPropagation(b);
-  $('peLen').addEventListener('input',e=>{const v=+e.target.value;if(v>=5&&v<=3000){PE.len=v;upd()}});
+  $('peLen').addEventListener('input',e=>{const v=+e.target.value;if(v>=5&&v<=10000){PE.len=v;upd()}});
   $('peNo').onclick=()=>{pinEnd();redrawKeep()};$('peOk').onclick=pinSave;
   note('핀을 끌어 옮기세요')}
 function pinEnd(){if(!PE)return;const {m,band,ev}=PE;PE=null;noPin=Date.now()+500;try{map.removeLayer(band)}catch(e){}try{m.dragging.disable();if(ev)m.off(ev)}catch(e){}const b=$('pebar');if(b)b.remove()}
@@ -726,7 +726,7 @@ function infoEdit(d,no,nm){
   const R0=routeOf(d),b0=R0?R0.bridges.find(b=>sameB(b,no,nm)):null;
   if(!b0){note('⚠ 노선에서 이 교량을 찾지 못했습니다',1);return}
   try{map.closePopup()}catch(e){}
-  const F=[['ieNm','name','교량명','type="text" maxlength="60"'],['ieKm','km','이정 (km)','type="number" inputmode="decimal" step="0.001" min="0"'],['ieLen','len','연장 (m)','type="number" inputmode="decimal" step="0.1" min="1" max="5000"'],['ieJt','jt','신축이음','type="text" maxlength="60"'],['ieSup','sup','상부형식','type="text" maxlength="60"']];
+  const F=[['ieNm','name','교량명','type="text" maxlength="60"'],['ieKm','km','이정 (km)','type="number" inputmode="decimal" step="0.001" min="0"'],['ieLen','len','연장 (m)','type="number" inputmode="decimal" step="0.1" min="1" max="10000"'],['ieJt','jt','신축이음','type="text" maxlength="60"'],['ieSup','sup','상부형식','type="text" maxlength="60"']];
   const body=F.map(f=>'<label class="pef"><span>'+f[2]+'</span><input id="'+f[0]+'" '+f[3]+' value="'+esc(b0[f[1]]??'')+'"></label>').join('')+
     '<p class="hint" style="margin-top:10px">폴더 '+esc(b0.fn||b0.f||'')+'<br>핀 위치·폴더 번호·조사 순서는 그대로입니다. 저장하면 팀 전체에 적용됩니다.</p>'+
     '<div class="peft"><button id="ieNo">취소</button><button class="pri" id="ieOk">저장</button></div>';
@@ -737,7 +737,7 @@ function infoEdit(d,no,nm){
     const name=clnS($('ieNm').value).replace(/\s+/g,' ').trim(),kmS=String($('ieKm').value).trim(),lnS=String($('ieLen').value).trim(),km=parseFloat(kmS),len=parseFloat(lnS);
     if(!name){alert('교량명을 넣어 주세요');$('ieNm').focus();return}
     if(!isFinite(km)||km<0||km>2000){alert('이정(km)을 넣어 주세요');$('ieKm').focus();return}
-    if(!isFinite(len)||len<1||len>5000){alert('연장(m)을 넣어 주세요 (1~5000)');$('ieLen').focus();return}
+    if(!isFinite(len)||len<1||len>10000){alert('연장(m)을 넣어 주세요 (1~10000)');$('ieLen').focus();return}
     const nv={name,km:Math.round(km*1000)/1000,len:Math.round(len*10)/10,jt:clnS($('ieJt').value).trim(),sup:clnS($('ieSup').value).trim()};
     const same=(a,b)=>typeof b==='number'?(+a===b):String(a??'').trim()===b;
     const ch=Object.keys(nv).filter(k=>!same(b0[k],nv[k]));
@@ -769,15 +769,15 @@ function addAt(cx,cy){
   AP.band=L.polyline(subLine(d,AP.s,AP.s+AP.len),{color:'#00a86b',weight:10,opacity:.8,interactive:false}).addTo(map);
   AP.m=L.marker(ptAt(d,AP.s),{icon:L.divIcon({className:'',html:'<div class="pin sv add" style="width:26px;height:26px;line-height:22px;font-size:16px">+</div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:3000}).addTo(map);
   const b=document.createElement('div');b.id='apbar';
-  b.innerHTML='<b>＋ 핀 추가 (직접 추가)</b><br>초록 핀 = 교량 시작점(진행방향 앞쪽), 초록 띠 = 교량 구간<br>교량명 <input type="text" id="apNm" maxlength="60" placeholder="비우면 직접추가 이정k" style="width:170px"><br>이정 <input type="number" id="apKm" step="0.01" min="0" value="'+kmGuess(d,AP.s)+'"> km · 연장 <input type="number" id="apLen" min="1" max="5000" placeholder="m"> m<br><button class="ab" id="apOk">추가</button><button class="ab2" id="apNo">취소</button>';
+  b.innerHTML='<b>＋ 핀 추가 (직접 추가)</b><br>초록 핀 = 교량 시작점(진행방향 앞쪽), 초록 띠 = 교량 구간<br>교량명 <input type="text" id="apNm" maxlength="60" placeholder="비우면 직접추가 이정k" style="width:170px"><br>이정 <input type="number" id="apKm" step="0.01" min="0" value="'+kmGuess(d,AP.s)+'"> km · 연장 <input type="number" id="apLen" min="1" max="10000" placeholder="m"> m<br><button class="ab" id="apOk">추가</button><button class="ab2" id="apNo">취소</button>';
   $('map').appendChild(b);L.DomEvent.disableClickPropagation(b);L.DomEvent.disableScrollPropagation(b);
-  $('apLen').addEventListener('input',e=>{const v=+e.target.value;if(v>=1&&v<=5000&&AP){AP.len=Math.min(v,max-AP.s);AP.band.setLatLngs(subLine(d,AP.s,AP.s+AP.len))}});
+  $('apLen').addEventListener('input',e=>{const v=+e.target.value;if(v>=1&&v<=10000&&AP){AP.len=Math.min(v,max-AP.s);AP.band.setLatLngs(subLine(d,AP.s,AP.s+AP.len))}});
   $('apNo').onclick=addEnd;$('apOk').onclick=addSave;setTimeout(()=>{try{$('apNm').focus()}catch(e){}},50)}
 function addEnd(){if(!AP)return;try{map.removeLayer(AP.band);map.removeLayer(AP.m)}catch(e){}AP=null;const b=$('apbar');if(b)b.remove()}
 async function addSave(){
   const km=parseFloat($('apKm').value),len=parseFloat($('apLen').value);
   if(!isFinite(km)||km<0||km>2000){alert('이정(km)을 넣어 주세요');$('apKm').focus();return}
-  if(!isFinite(len)||len<1||len>5000){alert('연장(m)을 넣어 주세요 (1~5000)');$('apLen').focus();return}
+  if(!isFinite(len)||len<1||len>10000){alert('연장(m)을 넣어 주세요 (1~10000)');$('apLen').focus();return}
   const {d,s}=AP,rd=p=>[+p[0].toFixed(6),+p[1].toFixed(6)],st=rd(ptAt(d,s)),en=rd(ptAt(d,s+Math.min(len,cum(d).slice(-1)[0]-s))),nm0=clnS($('apNm').value).replace(/\s+/g,' ').trim(),name=nm0||('직접추가 '+km.toFixed(2)+'k');
   const R1=routeOf(d);if(R1&&R1.bridges.some(b=>clnS(b.name)===name)&&!confirm('이 노선에 「'+name+'」 이름의 교량이 이미 있습니다. 그래도 추가할까요?'))return;
   addEnd();
@@ -1001,7 +1001,7 @@ document.addEventListener('visibilitychange',keepAwake);
 /* ===== PC 테스트 모드: 주소 뒤에 ?test 를 붙이면 지도를 누른 곳을 내 위치로 사용 ===== */
 const TEST=/[?&]test/.test(location.search);
 /* 새 버전 자동 적용: 앱(WebView)·브라우저가 예전 화면을 기억하고 있으면 version.txt 와 비교해 한 번 새로 불러옴 */
-const PAGE_VER='2026-12-21br';
+const PAGE_VER='2026-12-24a';
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(v=>{v=(v||'').trim();if(!v||v===PAGE_VER)return;
   let k='verReload_'+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1')}catch(e){}
   const q=new URLSearchParams(location.search);q.set('v',v);location.replace(location.pathname+'?'+q.toString()+location.hash)}).catch(()=>{});
