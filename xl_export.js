@@ -1,5 +1,5 @@
 /* 엑셀로 받기: 지도 교량 + 최종결과 엑셀(사용자가 고른 파일, 이 기기 안에서만 읽음) → 최종결과 1번 시트와 같은 모양의 xlsx
-   지도에서: 노선·교량명·방향·연장·이정 / 엑셀에서: 본부·지사·형식·지점·형식구분·계수·신축장·관측소 / 측정값(조사일자~측정유간)은 빈칸, 결과는 수식 */
+   지도에서: 노선·교량명·방향·연장·이정 / 엑셀에서: 본부·지사·형식·지점·형식구분·계수·신축장·관측소 / 조사일자·현장온도는 KRISS가 서버에 남긴 기록(R.mr), 일평균기온·측정유간은 빈칸, 결과는 수식 */
 (function(){
 const HEAD=['','No','본부','지사','노선','교량명','방향','연장','이정','형식','지점','형식구분','온도팽창계수','신축장(m)','관측소','조사일자','일평균기온\n(관측소)','현장온도[℃]','측정유간[mm]','추가신축량(온도)\n(35℃, mm)','추가신축량(평균기온)\n(35℃, mm)','잔여유간(온도)\n(mm)','잔여유간(평균기온)\n(mm)','협착우려여부','','최초No','변경구분','교량(첫행)'];
 const NEED=['No','본부','지사','노선','교량명','방향','연장','이정','형식','지점','형식구분','온도팽창계수','신축장(m)','관측소'];
@@ -25,24 +25,34 @@ function match(routes,B){
   // 이름은 다르지만 노선·방향·이정·연장이 같은 교량
   const out=[];left.forEach(g=>{const m=M.find(m=>!m.g.length&&same(m,g)&&m.dn===g.dn&&Math.abs(m.km-g.km)<.02&&g.len!=null&&Math.abs(m.b.len-g.len)<1);if(m){m.g.push(g);m.ren=g.nm}else out.push(g)});
   return {M,out}}
+// KRISS 기록 R.mr={'교량명|이정':{d:'2026-12-24',t:30.4|null,ms}} → 교량. 이정을 고친 교량은 같은 이름 중 0.5 km 안에서 가장 가까운 것
+function meas(use){const left=[];const by=new Map();use.forEach(m=>{const a=by.get(m.R);a?a.push(m):by.set(m.R,[m])});
+  by.forEach((ms,R)=>{const L=Object.keys(R.mr||{}).map(k=>{const i=k.lastIndexOf('|'),v=R.mr[k]||{};return {nm:nb(k.slice(0,i)),km:+k.slice(i+1),v,name:k.slice(0,i)}}).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x.v.d)),used=new Set();
+    const take=(m,x)=>{used.add(x);if(!m.kr||m.kr.ms<x.v.ms)m.kr=x.v};
+    ms.forEach(m=>L.forEach(x=>{if(x.nm===m.nm&&Math.abs(x.km-m.km)<.0006)take(m,x)}));
+    L.filter(x=>!used.has(x)).forEach(x=>{const m=ms.filter(m=>m.nm===x.nm&&Math.abs(x.km-m.km)<.5).reduce((a,m)=>!a||Math.abs(m.km-x.km)<Math.abs(a.km-x.km)?m:a,null);if(m)take(m,x);else left.push({R,x})})});
+  return left}
 const tmp=m=>m.g.length===1&&m.g[0].len==null&&+m.b.len===30;   // 엑셀에 연장이 없고 지도 값이 임시 30 m
 function build(routes,B,only){
   const {M,out}=match(routes,B),chk=[],bl=[];
   const use=only?M.filter(m=>m.R.id===only):M,prev=new Map();
+  const lost=meas(use);
   use.forEach(m=>{m.g.sort((a,b)=>a.i-b.i);const f=m.R.route+' '+m.R.dn,L=[f,m.b.name,m.b.km];
     if(m.ren)chk.push(['이름 다름',...L,'엑셀 이름은 「'+m.ren+'」. 노선·방향·이정·연장이 같아 같은 교량으로 넣음']);
     if(m.g.length===1&&m.g[0].len!=null&&Math.abs(m.g[0].len-m.b.len)>=1)chk.push(['연장 다름',...L,'지도 '+m.b.len+' m, 엑셀 '+m.g[0].len+' m → 지도 값을 넣음']);
     if(m.g.length===1&&Math.abs(m.g[0].km-m.km)>=.006)chk.push(['이정 다름',...L,'지도 '+m.b.km+' km, 엑셀 '+(+m.g[0].km.toFixed(3))+' km → 지도 값을 넣음']);
     if(tmp(m))chk.push(['연장 빈칸',...L,'엑셀에 연장이 없고 지도의 30 m는 임시값이라 빈칸으로 둠']);
+    if(m.kr&&typeof m.kr.t!=='number')chk.push(['온도 없음',...L,m.kr.d+' 측정. 온도계 값이 없어 조사일자만 넣음']);
     if(!m.g.length)chk.push(['엑셀에 없음',...L,'A1·A2 두 줄만 만듦. 본부·지사·형식·신축장 등은 직접 채워야 함'])});
+  lost.forEach(({R,x})=>chk.push(['측정 기록 남음',R.route+' '+R.dn,x.name,x.km,x.v.d+(typeof x.v.t==='number'?', '+x.v.t+'℃':'')+' 기록이 있지만 같은 이름의 교량이 지도에 없어 넣지 않음']));
   // 줄 순서 = 최종결과 엑셀 순서. 엑셀에 없는 교량은 같은 노선의 바로 앞 교량 뒤
   use.forEach(m=>{if(m.g.length){m.g.forEach(g=>bl.push({o:g.i,s:0,m,g}));prev.set(m.R.id,m.g[0].i)}else{let o=prev.get(m.R.id);if(o==null){const x=use.find(y=>y.R.id===m.R.id&&y.g.length)||use.find(y=>y.R.route===m.R.route&&y.g.length);o=x?x.g[0].i-.5:1e9}bl.push({o,s:1+m.i,m,g:null})}});
   bl.sort((a,b)=>a.o-b.o||a.s-b.s);
   const rows=[];bl.forEach(({m,g})=>{const one=m.g.length<=1,E=one&&m.g[0],len=tmp(m)?'':E&&E.len!=null&&Math.abs(E.len-m.b.len)<.06?E.len:m.b.len,km=E&&Math.abs(E.km-m.km)<.006?E.km:m.km;   // 지도 값이 반올림 차이뿐이면 엑셀의 자세한 값
     (g?g.rows:[{'지점':'A1'},{'지점':'A2'}]).forEach(o=>rows.push({hq:S(o['본부']),br:S(o['지사']),rt:g?g.rt:m.R.route,nm:m.b.name,dn:g?g.dn:m.dn,len:one?(len||''):(num(o['연장'])??''),km:one?km:g.km,
-      jt:S(o['형식']),pt:S(o['지점']),mt:S(o['형식구분']),k:num(o['온도팽창계수'])??'',L:num(o['신축장(m)'])??'',ob:S(o['관측소']),no:num(o['No'])??''}))});
+      jt:S(o['형식']),pt:S(o['지점']),mt:S(o['형식구분']),k:num(o['온도팽창계수'])??'',L:num(o['신축장(m)'])??'',ob:S(o['관측소']),no:num(o['No'])??'',day:m.kr?m.kr.d.slice(2).replace(/-/g,'.'):'',tc:m.kr&&typeof m.kr.t==='number'?m.kr.t:''}))});
   if(!only)out.forEach(g=>chk.push(['지도에 없음',g.rt+' '+g.dn,g.rows[0]['교량명'],g.km,'엑셀에는 있지만 지도에 핀이 없어 넣지 않음 ('+g.rows.length+'줄)']));
-  return {rows,chk,nb:use.length,hit:use.filter(m=>m.g.length).length,out:only?0:out.length}}
+  return {rows,chk,nb:use.length,md:use.filter(m=>m.kr).length,mt:use.filter(m=>m.kr&&typeof m.kr.t==='number').length,hit:use.filter(m=>m.g.length).length,out:only?0:out.length}}
 /* ---- xlsx 쓰기 ---- */
 const X=v=>String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const D='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',CN=i=>i<26?String.fromCharCode(65+i):'A'+String.fromCharCode(39+i);
@@ -61,8 +71,8 @@ const view=(sel,tl)=>'<sheetViews><sheetView '+(sel?'tabSelected="1" ':'')+'work
 function sheet1(R){const n=R.length+1,o=[D+'<worksheet '+NS+'><sheetPr><tabColor rgb="FFFFC000"/></sheetPr><dimension ref="A1:AB'+n+'"/>'+view(1,'B')+cols(W)+'<sheetData><row r="1" ht="42" customHeight="1">'+HEAD.map((h,i)=>h?cell(CN(i),1,1,h):'').join('')+'</row>'];
   R.forEach((x,i)=>{const r=i+2,p=R[i-1],first=p&&p.rt===x.rt&&p.nm===x.nm&&p.dn===x.dn?0:1;
     o.push('<row r="'+r+'" ht="17.25" customHeight="1">'+fml('A',r,0,'F'+r+'&K'+r,x.nm+x.pt)+cell('B',r,2,i+1)+cell('C',r,2,x.hq)+cell('D',r,2,x.br)+cell('E',r,2,x.rt)+cell('F',r,2,x.nm)+cell('G',r,2,x.dn)+cell('H',r,2,x.len)+cell('I',r,2,x.km)+cell('J',r,2,x.jt)+cell('K',r,2,x.pt)+cell('L',r,2,x.mt)+cell('M',r,2,x.k)+cell('N',r,3,x.L)+cell('O',r,2,x.ob)+
-      cell('P',r,5,'')+cell('Q',r,6,'')+cell('R',r,6,'')+cell('S',r,6,'')+
-      fml('T',r,4,'IF(R'+r+'="","",M'+r+'*(35-R'+r+')*N'+r+'*1000)','')+fml('U',r,4,'IF(Q'+r+'="","",M'+r+'*(35-Q'+r+')*N'+r+'*1000)','')+
+      cell('P',r,5,x.day)+cell('Q',r,6,'')+cell('R',r,6,x.tc)+cell('S',r,6,'')+
+      fml('T',r,4,'IF(R'+r+'="","",M'+r+'*(35-R'+r+')*N'+r+'*1000)',x.tc===''||x.k===''||x.L===''?'':x.k*(35-x.tc)*x.L*1000)+fml('U',r,4,'IF(Q'+r+'="","",M'+r+'*(35-Q'+r+')*N'+r+'*1000)','')+
       fml('V',r,4,'IF(OR(S'+r+'="",T'+r+'=""),"",S'+r+'-T'+r+')','')+fml('W',r,4,'IF(OR(S'+r+'="",U'+r+'=""),"",S'+r+'-U'+r+')','')+
       fml('X',r,2,'IF(OR(V'+r+'="",W'+r+'=""),"미분석",IF(MIN(V'+r+',W'+r+')<10,"협착우려","미협착"))','미분석')+
       cell('Z',r,7,x.no)+fml('AA',r,7,'IF(Z'+r+'="","추가","유지")',x.no===''?'추가':'유지')+fml('AB',r,7,'IF(AND(E'+r+'=E'+(r-1)+',F'+r+'=F'+(r-1)+',G'+r+'=G'+(r-1)+'),0,1)',first)+'</row>')});
