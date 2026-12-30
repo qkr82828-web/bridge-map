@@ -867,20 +867,23 @@ async function xlRead(f){const T=await readTable(f);await loadScript('xl_export.
   const base={name:f.name,rows:T.filter(r=>r[ix[4]]!=='').map(r=>ix.map(i=>r[i]))};try{await xlDb('put',base)}catch(x){}return base}
 /* 이 PC에서 유간 분석(GapLive)이 켜져 있으면 그 결과 엑셀을 바로 엶. 파일은 PC 안에서만 열리고 사이트로 올라가지 않음 */
 const GAP_URL='http://127.0.0.1:'+(+new URLSearchParams(location.search).get('gap')||8790);
-async function gapInfo(){if(window.BridgeApp)return null;try{const c=new AbortController(),t=setTimeout(()=>c.abort(),1500),r=await fetch(GAP_URL+'/forminfo',{signal:c.signal});clearTimeout(t);const j=await r.json();return j.ok?j:null}catch(e){return null}}
+// Edge·Chrome 은 사이트가 이 PC의 프로그램에 처음 연결할 때 [허용]을 물음 → 아직 묻지 않았으면 버튼만 보여주고, 누를 때 물어보게 함
+async function gapAsk(){for(const n of ['loopback-network','local-network-access'])try{return (await navigator.permissions.query({name:n})).state==='prompt'}catch(e){}return false}
+async function gapInfo(){if(window.BridgeApp||!/Windows/.test(navigator.userAgent))return null;if(await gapAsk())return {ask:1};try{const c=new AbortController(),t=setTimeout(()=>c.abort(),1500),r=await fetch(GAP_URL+'/forminfo',{signal:c.signal});clearTimeout(t);const j=await r.json();return j.ok?j:null}catch(e){return null}}
 async function xlDlg(){
   if(window.BridgeApp){note('엑셀 받기는 앱에서 안 됩니다 — 크롬에서 사이트를 열어 받으세요',1);return}
   let base=null;try{base=await xlDb('get')}catch(e){}
   const R=RT[dir]||{},n=(USER.routes||[]).filter(x=>D[x.id]).length;
   const gap=await gapInfo();
-  const w=dlg('⬇ 엑셀로 받기 (최종결과 양식)',(gap?'<button class="opt pri" id="xlGap"><b>측정 결과 엑셀 열기</b> — AI가 잰 유간까지 · 교량 '+gap.n+'개</button><hr>':'')+'<div style="margin-bottom:8px">① 기준 엑셀: <b id="xlNm">'+(base?esc(base.name):'아직 고르지 않음')+'</b><br><input type="file" id="xlF" accept=".xlsx" style="margin-top:5px;max-width:100%"></div><button class="opt pri" id="xlOne"><b>② 이 노선</b> — '+esc((R.route||'')+' · '+(R.dn||''))+'</button><button class="opt" id="xlAll"><b>② 전체 노선</b> — '+n+'개 노선</button>',
+  const w=dlg('⬇ 엑셀로 받기 (최종결과 양식)',(gap?'<button class="opt pri" id="xlGap"><b>측정 결과 엑셀 열기</b> — '+(gap.ask?'처음 한 번은 [허용]을 눌러 주세요':'AI가 잰 유간까지 · 교량 '+gap.n+'개')+'</button><hr>':'')+'<div style="margin-bottom:8px">① 기준 엑셀: <b id="xlNm">'+(base?esc(base.name):'아직 고르지 않음')+'</b><br><input type="file" id="xlF" accept=".xlsx" style="margin-top:5px;max-width:100%"></div><button class="opt pri" id="xlOne"><b>② 이 노선</b> — '+esc((R.route||'')+' · '+(R.dn||''))+'</button><button class="opt" id="xlAll"><b>② 전체 노선</b> — '+n+'개 노선</button>',
     '최종결과 엑셀을 고르면 본부·지사·형식·지점·신축장 등을 가져오고, 노선·교량명·연장·이정은 지도 값으로 채웁니다. 조사일자·현장온도는 KRISS가 측정하며 남긴 값을 넣고(기록이 없으면 빈칸), 일평균기온·측정유간은 빈칸입니다. 고른 엑셀은 사이트에 올라가지 않으며, 측정값을 뺀 기본 항목만 이 기기에 기억합니다.');
   const btn=v=>{['xlOne','xlAll'].forEach(k=>$(k).disabled=v);$('xlF').disabled=v};
   $('xlF').onchange=async e=>{const f=e.target.files[0];if(!f)return;btn(true);$('xlNm').textContent=f.name+' 읽는 중…';await new Promise(r=>setTimeout(r,60));
     try{base=await xlRead(f);$('xlNm').textContent=f.name+' ✔'}
     catch(x){$('xlNm').textContent=base?base.name:'아직 고르지 않음';alert('읽지 못했습니다: '+x.message)}btn(false)};
   const go=all=>async()=>{if(!base){alert('먼저 최종결과 엑셀을 골라 주세요');return}w.remove();try{await xlExport(all,base)}catch(e){note('⚠ 엑셀 만들기 실패: '+e.message,1)}};
-  if(gap)$('xlGap').onclick=async()=>{w.remove();try{const r=await fetch(GAP_URL+'/form',{method:'POST',headers:{'X-Gap':'1'}});if(!r.ok)throw 0;note('측정 결과 엑셀을 여는 중…')}catch(e){note('⚠ 측정 결과 엑셀을 열지 못했습니다',1)}};
+  if(gap)$('xlGap').onclick=async()=>{w.remove();try{if(gap.ask){const j=await(await fetch(GAP_URL+'/forminfo')).json();if(!j.ok){note('아직 저장된 측정 결과가 없습니다',1);return}}
+    const r=await fetch(GAP_URL+'/form',{method:'POST',headers:{'X-Gap':'1'}});if(!r.ok)throw 0;note('측정 결과 엑셀을 여는 중…')}catch(e){note('⚠ 열지 못했습니다. GapLive가 켜져 있는지, [허용]을 눌렀는지 확인해 주세요',1)}};
   $('xlOne').onclick=go(false);$('xlAll').onclick=go(true)}
 $('xlBtn').addEventListener('click',xlDlg);
 /* ===== 400m 묶음 =====
