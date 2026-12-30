@@ -857,7 +857,7 @@ const xlDb=(m,v)=>new Promise((ok,no)=>{const q=indexedDB.open('xlout',1);q.onup
   q.onsuccess=()=>{const db=q.result,t=db.transaction('b',m==='get'?'readonly':'readwrite'),r=m==='get'?t.objectStore('b').get('base'):t.objectStore('b').put(v,'base');t.oncomplete=()=>{db.close();ok(r.result)};t.onerror=()=>{db.close();no(t.error)}}});
 const XL_COL=['No','본부','지사','노선','교량명','방향','연장','이정','형식','지점','형식구분','온도팽창계수','신축장(m)','관측소'];
 async function xlExport(all,base){
-  note('엑셀을 만드는 중…');await loadScript('xl_export.js?v='+PAGE_VER);
+  note('엑셀을 만드는 중…');await loadScript('../../xl_export.js?v='+PAGE_VER);
   const rs=(USER.routes||[]).filter(x=>D[x.id]);if(!all&&!rs.some(x=>x.id===dir))throw new Error('서버에 저장된 노선만 엑셀로 받을 수 있습니다');
   const r=XLOUT.build(rs,XLOUT.readBase(base.rows),all?null:dir),b=await XLOUT.toBlob(r),t=new Date(),R=RT[dir]||{};
   const nm=('신축이음조사_'+(all?'전체노선':R.route+'_'+R.dn)+'_'+t.getFullYear()+String(t.getMonth()+1).padStart(2,'0')+String(t.getDate()).padStart(2,'0')).replace(/[\\/:*?"<>|\s]+/g,'_')+'.xlsx';
@@ -1301,7 +1301,7 @@ function removeRoute(id){delete D[id];delete lines[id];delete ICS[id];delete RT[
 let CACHED={};const CHANGED=new Set();
 function loadCachedRoutes(){try{JSON.parse(lsGet('routesCache')||'[]').forEach(R=>{if(cleanRoute(R)){CACHED[R.id]=JSON.stringify(R);addRoute(R)}})}catch(e){}}
 async function loadUserRoutes(){
-  try{const r=await fetch(GAS_URL?GAS_URL+'?t='+Date.now():'routes.json?t='+Date.now(),{cache:'no-store'});
+  try{const r=await fetch(GAS_URL?GAS_URL+'?t='+Date.now():'../../routes.json?t='+Date.now(),{cache:'no-store'});
     if(r.ok){const j=await r.json();if(j.ver)KLOAD=j.ver;USER={routes:(j.routes||[]).filter(x=>cleanRoute(x))};
       const ids=new Set(USER.routes.map(R=>R.id));Object.keys(CACHED).forEach(id=>{if(!ids.has(id)){CHANGED.add(id);removeRoute(id)}});   // 다른 사람이 지운 노선
       USER.routes.forEach(R=>{const s=JSON.stringify(R);if(CACHED[R.id]!==s){CHANGED.add(R.id);addRoute(R)}});
